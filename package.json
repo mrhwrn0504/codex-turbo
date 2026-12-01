@@ -1,7 +1,12 @@
 {
   "name": "codex-turbo",
   "version": "0.1.0",
-  "description": "Open-source performance, token-quota, reasoning-efficiency, and runtime-memory optimizer plugin for OpenAI Codex (CLI & Desktop).",
+  "description": "Zero-dependency performance, token-quota, reasoning-efficiency, and runtime/disk optimizer plugin for OpenAI Codex (CLI & Desktop).",
+  "homepage": "https://github.com/mrhwrn0504/codex-turbo#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mrhwrn0504/codex-turbo.git"
+  },
   "type": "module",
   "license": "MIT",
   "engines": {

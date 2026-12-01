@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { capOutput, execAsync, foldHeadTail, resolveScopedPath } from './utils.mjs';
+import { capOutput, foldHeadTail, resolveScopedPath, runShellCommand } from './utils.mjs';
 
 /** Run up to 12 independent shell commands concurrently with compact output. */
 export async function runChecks({
@@ -24,10 +24,7 @@ export async function runChecks({
       const spec = commands[idx];
       const cmdCwd = spec.cwd ? resolveScopedPath(baseCwd, spec.cwd) : baseCwd;
       const ms = Math.min(150, Math.max(5, Number(spec.timeoutSec || timeoutSec) || 60)) * 1000;
-      const shellSpec = process.platform === 'win32'
-        ? { cmd: 'powershell.exe', args: ['-NoProfile', '-Command', spec.command] }
-        : { cmd: '/bin/sh', args: ['-lc', spec.command] };
-      const res = await execAsync(shellSpec.cmd, shellSpec.args, { cwd: cmdCwd, timeoutMs: ms });
+      const res = await runShellCommand(spec.command, { cwd: cmdCwd, timeoutMs: ms });
       results[idx] = { name: spec.name || `cmd-${idx + 1}`, command: spec.command, ...res };
     }
   }

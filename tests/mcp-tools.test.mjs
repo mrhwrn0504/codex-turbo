@@ -75,6 +75,20 @@ test('batchSearch, quickOutline, readSlices, applyEdits (with atomic rollback), 
     assert.match(editRes, /Applied 2 file\(s\)/);
     assert.match(editRes, /Verify \(PASS/);
 
+    const driftedRes = await applyEdits({
+      cwd: tmp,
+      edits: [{ path: 'sample.js', hunks: [{ startLine: 1, endLine: 2, target: 'return y * 2;', replacement: 'return y * 3;' }] }],
+    });
+    assert.match(driftedRes, /Applied 1 file\(s\)/);
+
+    await assert.rejects(
+      () => applyEdits({
+        cwd: tmp,
+        edits: [{ path: 'sample.js', hunks: [{ target: 'export function alpha(x) {\n  return x + 999;', replacement: 'x' }] }],
+      }),
+      /nearest: L1: export function alpha/,
+    );
+
     const checkRes = await runChecks({
       cwd: tmp,
       commands: [

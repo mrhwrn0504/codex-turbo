@@ -3,8 +3,11 @@
   "version": "0.1.0",
   "description": "Cut Codex reasoning waste, token usage, disk bloat, and runtime memory with batched local MCP tools, symbol outlines, engineering discipline skills, and a cross-platform runtime optimizer.",
   "author": {
-    "name": "codex-turbo contributors"
+    "name": "mrhwrn0504",
+    "url": "https://github.com/mrhwrn0504"
   },
+  "homepage": "https://github.com/mrhwrn0504/codex-turbo#readme",
+  "repository": "https://github.com/mrhwrn0504/codex-turbo",
   "license": "MIT",
   "keywords": [
     "codex",
@@ -19,18 +22,19 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Codex Turbo",
-    "shortDescription": "Faster reasoning, lower token burn & leaner Codex memory",
-    "longDescription": "Batches multi-query code searches, symbol outlines, atomic multi-file edits, and concurrent test checks into compact <=8.8 KB MCP calls while providing runtime memory diagnostics, safe worktree/cache cleanup, and high-signal engineering workflow skills.",
-    "developerName": "codex-turbo",
+    "shortDescription": "Lossless speedup, token & cache analytics, and C-drive/startup self-healing for Codex",
+    "longDescription": "Zero-dependency local toolkit for OpenAI Codex (CLI & Desktop). Preserves full reasoning depth while cutting wasted round-trips and upload bloat via 6 batched MCP tools (batch_search, quick_outline, read_slices, apply_edits, run_checks, usage_stats <=8.8KB), offline token/cache/context-window/API-cost analytics, safe worktree build-cache cleanup, and a pre-launch self-healing repair guard.",
+    "developerName": "mrhwrn0504",
     "category": "Developer Tools",
     "capabilities": [
       "Read",
       "Write"
     ],
+    "websiteURL": "https://github.com/mrhwrn0504/codex-turbo",
     "defaultPrompt": [
-      "Audit Codex runtime memory and C-drive disk usage",
-      "Map symbols in large files before editing",
-      "Batch search, multi-file edits, and verification in fewer turns"
+      "Check my Codex token usage, cache hit rate, and context window",
+      "Audit Codex runtime memory and C-drive cleanup candidates",
+      "Batch search, outline large files, and apply verified multi-file edits"
     ],
     "brandColor": "#0EA5E9",
     "composerIcon": "./assets/logo.svg",

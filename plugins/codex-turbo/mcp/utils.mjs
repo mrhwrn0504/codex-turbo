@@ -129,6 +129,14 @@ export function execAsync(command, args, { cwd, timeoutMs = 60000, shell = false
   });
 }
 
+/** Run a shell command string cross-platform (PowerShell on Windows, /bin/sh on POSIX). */
+export function runShellCommand(command, { cwd, timeoutMs = 60000 } = {}) {
+  const shellSpec = process.platform === 'win32'
+    ? { cmd: 'powershell.exe', args: ['-NoProfile', '-Command', command] }
+    : { cmd: '/bin/sh', args: ['-lc', command] };
+  return execAsync(shellSpec.cmd, shellSpec.args, { cwd, timeoutMs });
+}
+
 /** Walk workspace files while skipping ignored build/vendor directories. */
 export async function walkFiles(rootDir, { maxFiles = 6000 } = {}) {
   const results = [];

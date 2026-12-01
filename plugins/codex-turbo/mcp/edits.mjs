@@ -1,9 +1,21 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { capOutput, execAsync, foldHeadTail, resolveScopedPath } from './utils.mjs';
+import { capOutput, foldHeadTail, resolveScopedPath, runShellCommand } from './utils.mjs';
 
 function normalizeNewlines(text, eol) {
   return eol === '\r\n' ? text.replace(/\r?\n/g, '\r\n') : text.replace(/\r\n/g, '\n');
+}
+
+function findNearestLineHint(normContent, normTarget) {
+  const firstLine = normTarget.split('\n').map(s => s.trim()).find(Boolean) || '';
+  if (firstLine.length < 4) return '';
+  const probe = firstLine.slice(0, Math.min(28, firstLine.length));
+  const lines = normContent.split('\n');
+  const hits = [];
+  for (let i = 0; i < lines.length && hits.length < 2; i++) {
+    if (lines[i].includes(probe)) hits.push(`L${i + 1}: ${lines[i].trim().slice(0, 100)}`);
+  }
+  return hits.length ? ` (nearest: ${hits.join(' | ')})` : '';
 }
 
 function applyHunkToContent(content, hunk) {
@@ -15,7 +27,8 @@ function applyHunkToContent(content, hunk) {
 
   let searchStart = 0;
   let searchEnd = normContent.length;
-  if (hunk.startLine || hunk.endLine) {
+  const hasBounds = Boolean(hunk.startLine || hunk.endLine);
+  if (hasBounds) {
     const lines = normContent.split('\n');
     const sLine = Math.max(1, Number(hunk.startLine) || 1);
     const eLine = Math.min(lines.length, Number(hunk.endLine) || lines.length);
@@ -23,15 +36,29 @@ function applyHunkToContent(content, hunk) {
     searchEnd = lines.slice(0, eLine).join('\n').length;
   }
 
-  const slice = normContent.slice(searchStart, searchEnd);
+  let slice = normContent.slice(searchStart, searchEnd);
   if (hunk.replaceAll) {
-    if (!slice.includes(normTarget)) throw new Error('Target not found in bounded range.');
+    if (!slice.includes(normTarget)) {
+      throw new Error(`Target not found in bounded range${findNearestLineHint(normContent, normTarget)}.`);
+    }
     const replaced = slice.split(normTarget).join(normReplacement);
     return normalizeNewlines(normContent.slice(0, searchStart) + replaced + normContent.slice(searchEnd), eol);
   }
 
-  const firstIdx = slice.indexOf(normTarget);
-  if (firstIdx < 0) throw new Error('Target text not found.');
+  let firstIdx = slice.indexOf(normTarget);
+  if (firstIdx < 0 && hasBounds) {
+    const fullFirst = normContent.indexOf(normTarget);
+    if (fullFirst >= 0 && normContent.indexOf(normTarget, fullFirst + 1) < 0) {
+      searchStart = 0;
+      searchEnd = normContent.length;
+      slice = normContent;
+      firstIdx = fullFirst;
+    }
+  }
+
+  if (firstIdx < 0) {
+    throw new Error(`Target text not found${findNearestLineHint(normContent, normTarget)}.`);
+  }
   const secondIdx = slice.indexOf(normTarget, firstIdx + 1);
   if (secondIdx >= 0) throw new Error('Target matched multiple occurrences; pass startLine/endLine or replaceAll.');
 
@@ -129,10 +156,7 @@ export async function applyEdits({
 
   if (verify && !dryRun) {
     const timeoutMs = Math.min(150, Math.max(5, Number(verifyTimeoutSec) || 60)) * 1000;
-    const shellCmd = process.platform === 'win32'
-      ? { cmd: 'powershell.exe', args: ['-NoProfile', '-Command', verify] }
-      : { cmd: '/bin/sh', args: ['-lc', verify] };
-    const vRes = await execAsync(shellCmd.cmd, shellCmd.args, { cwd: baseCwd, timeoutMs });
+    const vRes = await runShellCommand(verify, { cwd: baseCwd, timeoutMs });
     lines.push(`\nVerify (${vRes.code === 0 ? 'PASS' : `FAIL exit=${vRes.code}`}, ${vRes.durationMs}ms):`);
     const vOut = `${vRes.stdout || ''}\n${vRes.stderr || ''}`.trim();
     if (vOut) lines.push(foldHeadTail(vOut, 35, Math.min(3500, Number(maxVerifyChars) || 3500)));

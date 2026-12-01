@@ -2,61 +2,107 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="plugins/codex-turbo/assets/logo-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="plugins/codex-turbo/assets/logo.svg" />
-    <img src="plugins/codex-turbo/assets/logo.svg" alt="codex-turbo logo" width="76" height="76" />
+    <img src="plugins/codex-turbo/assets/logo.svg" alt="codex-turbo logo" width="68" height="68" />
   </picture>
   <h1>codex-turbo</h1>
-  <p><strong>专为 OpenAI Codex（CLI &amp; 桌面端）打造的零依赖提速、省 Token、思考效率与磁盘/内存优化插件</strong></p>
+  <p><strong>专为 OpenAI Codex（CLI &amp; 桌面端）打造的零依赖提速、省额度、用量统计与防报错自愈插件</strong></p>
   <p>
+    <a href="https://github.com/mrhwrn0504/codex-turbo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mrhwrn0504/codex-turbo/ci.yml?style=flat-square&label=CI&labelColor=0F172A" alt="CI" /></a>
     <img src="https://img.shields.io/badge/version-0.1.0-38BDF8?style=flat-square&labelColor=0F172A" alt="Version" />
     <img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Node.js >= 20" />
     <img src="https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A" alt="Zero Dependencies" />
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square&labelColor=0F172A" alt="Platforms" />
-    <img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="MIT License" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="MIT License" /></a>
   </p>
-  <p><a href="README.md">English</a> · <strong>简体中文</strong> · <a href="#快速开始">快速开始</a> · <a href="#核心功能">核心功能</a> · <a href="#批处理工具一览">批处理工具</a> · <a href="#磁盘与配置优化器">优化器</a> · <a href="CHANGELOG.md">更新日志</a></p>
+  <p>
+    <a href="README.md">English</a> · <strong>简体中文</strong> ·
+    <a href="#关于-codex-turbo">关于插件</a> ·
+    <a href="#核心功能全景">核心功能</a> ·
+    <a href="#快速安装">快速安装</a> ·
+    <a href="#工具与命令详情">工具详解</a> ·
+    <a href="#常见问题">常见问题</a> ·
+    <a href="CHANGELOG.md">更新日志</a>
+  </p>
 </div>
 
 ---
 
-**`codex-turbo`** 是一个零第三方依赖、MIT 协议开源的 **OpenAI Codex 原生插件**，不修改 Codex 客户端安装包，专注解决日常使用中最常见的四个痛点：
+## 关于 `codex-turbo`
 
-| 常见痛点 | `codex-turbo` 的解决方式 |
+**`codex-turbo`** 是一个 **100% 本地运行、零第三方依赖、MIT 协议开源** 的 OpenAI Codex 原生插件，不修改 Codex 客户端安装包，也不向任何外部服务器上传数据。
+
+它围绕实际使用 Codex（桌面端与命令行）时最头疼的 5 个问题做了针对性增强：
+
+| 你遇到的痛点 | `codex-turbo` 的解决方式 |
 | :--- | :--- |
-| **来回轮次多、额度消耗快** | 通过本地批处理工具把多次检索、看结构、改多处文件和跑测试合并到一次调用（返回严格限制在 `<= 8.8 KB`） |
-| **思考很久但结果不如意** | 内置高效工程工作流与精简 `AGENTS.md` 模板：先定位后读取、失败两次立刻换思路、改完必跑测试验证 |
-| **缺 `ripgrep` 导致搜代码慢** | 自动调用系统 `rg` 极速检索，未安装时无缝回退纯 Node.js |
-| **工作区与历史滚大占满 C 盘** | 安全清理工作树中带标记的 Rust `target/` 与 `node_modules/`（不删源码）、归档超大旧会话、调优 `config.toml` |
+| **来回轮次多、额度消耗快** | 提供本地批处理工具箱：把多次搜索、大文件大纲、多文件修改、多条测试命令合并成一次调用，返回严格限制在 `<= 8.8 KB` 以内 |
+| **提速但不想被“降智”** | 保留完整 `high` 高强度推理能力，只在真正能省轮次的地方做无损批处理；修改出错时自动整批回滚并提示最接近的行号 |
+| **看不清 Token、缓存与窗口** | 内置 `usage_stats` 离线统计：直接看累计 Token、缓存命中率、掉缓存轮次、当前上下文窗口百分比、5 小时/周限额与 API 参考费用 |
+| **C 盘越用越满、后台太重** | 自动识别并安全清理 `worktrees/` 里带标记的 Rust `target/` 与 `node_modules/`（绝不删源码），支持无损归档超大旧会话 |
+| **偶尔报错打不开只能重装** | 自带启动前自检与自愈脚本（`safe-launch` / `repair`）：自动备份正常状态，坏掉时自动还原配置、清理死锁文件再启动 |
+
+### 工作原理一览
+
+```mermaid
+flowchart LR
+  C["OpenAI Codex (CLI / 桌面端)"] --> M["codex_turbo 本地工具箱 (<=8.8KB)"]
+  M --> S["batch_search (ripgrep / Node 回退)"]
+  M --> O["quick_outline / read_slices"]
+  M --> E["apply_edits (原子回滚 + 漂移找回 + verify)"]
+  M --> K["run_checks (并发检查 + 报错折叠)"]
+  M --> T["usage_stats (本地会话 Token / 缓存 / 费用)"]
+  L["safe-launch / optimizer.mjs"] --> R["启动前自愈 · C 盘瘦身 · 配置调优"]
+```
 
 ---
 
-## 快速开始
+## 核心功能全景
 
-**环境要求：** **Node.js >= 20**（免 `npm install`）。推荐配合 [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) 使用（Windows 可用 `winget install BurntSushi.ripgrep.MSVC`）。
+### 1. 六合一本地批处理工具（`codex_turbo` MCP）
+
+| 工具名称 | 核心作用 | 内置安全与省流量设计 |
+| :--- | :--- | :--- |
+| **`batch_search`** | 1 次并发执行最多 `20` 个文本、正则、路径通配、模糊或只读 `git` 查询 | 优先调用原生 `ripgrep`，未安装时自动无缝回退纯 Node.js |
+| **`quick_outline`** | 一次提取最多 `40` 个文件的函数/类/标题行号大纲 | 先看结构再精准读，避免盲目把几千行文件塞进上下文 |
+| **`read_slices`** | 一次读取多处指定行号片段（如 `path:10-40,80-110`） | 严格限定在工作区目录内，输出上限 `8.8 KB` |
+| **`apply_edits`** | 多文件/多处代码块原子修改或新建，支持顺带跑 `verify` 校验 | 默认失败整批回滚；支持行号漂移自动找回；未匹配时提示最近行号 |
+| **`run_checks`** | 并发运行最多 `12` 条构建、类型检查或测试命令 | 成功输出自动精简，失败保留头尾关键报错 |
+| **`usage_stats`** | 离线解析本地会话记录，统计 Token、缓存命中率、上下文窗口与参考费用 | 100% 本地只读，支持 `USD` / `CNY` 切换，未收录定价诚实标出 |
+
+### 2. 质量优先工作流（`turbo-workflow` + `AGENTS.global.md`）
+- 绝不为了省步数而牺牲思考深度，保留完整推理能力；
+- 改代码前先核对原文与验收命令，改完必跑实测；
+- 跳过 `node_modules`、`target`、`dist`、`.git` 等无关大目录。
+
+### 3. 运行体检、C 盘瘦身与启动防报错（`optimizer.mjs` + `safe-launch`）
+- **安全清理 C 盘**：只清理 `worktrees/` 下带 `CACHEDIR.TAG` 的编译缓存与 `node_modules/`、过期插件目录缓存和根目录残余临时文件，**完整保留你的源码与未提交改动**。
+- **超大旧会话归档**：把超过 `50 MB` 且超过 `7` 天的老旧会话无损移动到指定归档目录。
+- **启动前自愈（防打不开重装）**：
+  - 每次正常运行时自动保存 `.codex-global-state.json.last-good` 与 `config.toml.last-good.bak`；
+  - 发现状态文件截断、配置损坏或残余异常项时，自动还原最近一次完好备份并清理旧锁文件。
+
+---
+
+## 快速安装
+
+**环境要求：** **Node.js >= 20**（零第三方 npm 依赖）。推荐安装 [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep)（Windows：`winget install BurntSushi.ripgrep.MSVC`）。
 
 ### 方式一：Codex 原生插件市场安装（推荐）
 
 ```bash
-# 将 mrhwrn0504 替换为你的 GitHub 用户名
 codex plugin marketplace add https://github.com/mrhwrn0504/codex-turbo
 codex plugin add codex-turbo@codex-turbo
 ```
 
-### 方式二：克隆后用统一脚本安装
+### 方式二：克隆源码安装
 
 ```bash
 git clone https://github.com/mrhwrn0504/codex-turbo.git
 cd codex-turbo
 ```
 
-**Windows (PowerShell)：**
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
-```
-
-**macOS / Linux：**
-```sh
-sh ./install.sh
-```
+- **Windows (PowerShell)**：`powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`
+- **macOS / Linux**：`sh ./install.sh`
 
 ### 方式三：发给 Agent 自动安装
 
@@ -64,57 +110,46 @@ sh ./install.sh
 
 ---
 
-## 核心功能
-
-### 批处理工具一览（`codex_turbo` MCP）
-
-| 工具 | 用途 | 关键保障 |
-| :--- | :--- | :--- |
-| `batch_search` | 1 次并发执行最多 20 个文本、正则、路径或只读 `git` 查询 | 优先调用 `ripgrep`，缺失自动回退纯 Node |
-| `quick_outline` | 一次提取最多 40 个文件的函数/章节行号大纲 | 避免盲目把整份大文件读进上下文 |
-| `read_slices` | 一次精准读取多处指定行号片段（`path:start-end`） | 输出严格控制在 `<= 8.8 KB` |
-| `apply_edits` | 多文件/多处原子修改或新建文件，可顺带执行 `verify` 验证 | 默认失败整批回滚（支持 `bestEffort: true`） |
-| `run_checks` | 并发运行最多 12 条构建/测试/检查命令 | 自动折叠冗余日志，只保留关键报错 |
-| `usage_stats` | 读取本地会话统计累计 Token、缓存命中率、上下文窗口占用、限额与 API 参考费用 | 完全离线解析，支持 USD / CNY |
-
-### 高效思考与交付规范（`turbo-workflow` + `AGENTS.global.md`）
-- **先定位后读取**：跳过 `node_modules`、`target`、`dist`、`.git` 等大目录。
-- **立标准再动手**：改前明确验证命令；同一方向连续两次失败立即止损换路线。
-- **改完必测**：以真实运行结果交付，不凭印象汇报。
-
-### 磁盘与配置优化器
+## 工具与命令详情
 
 ```bash
-# 1. 体检 ~/.codex 磁盘占用、ripgrep 状态与可清理项
+# 1. 查看本地 ~/.codex 磁盘占用、ripgrep 状态与可清理项
 node ./plugins/codex-turbo/scripts/optimizer.mjs status
 
-# 查看近 7 天累计 Token、缓存命中率、上下文窗口占用与 API 参考费用（支持 CNY）
+# 2. 查看近 7 天累计 Token、缓存命中率、上下文窗口占用与 API 参考费用（支持 CNY / USD）
 node ./plugins/codex-turbo/scripts/optimizer.mjs usage --days 7 --currency CNY
 
-# 2. 预览 / 执行安全清理（仅清理 worktree 编译残留与过期缓存，不动用户源码）
+# 3. 预览 / 执行安全清理（仅清理 worktree 编译缓存与过期缓存，不动用户源码）
 node ./plugins/codex-turbo/scripts/optimizer.mjs clean --dry-run
 node ./plugins/codex-turbo/scripts/optimizer.mjs clean --apply
 
-# 3. 调优 config.toml（自动备份 config.toml.bak，默认 reasoning=medium，开启 memories，新增 deep/fast 档位）
-node ./plugins/codex-turbo/scripts/optimizer.mjs tune --slim-plugins
-
-# 4. 安装精简全局 AGENTS.md 模板
-node ./plugins/codex-turbo/scripts/optimizer.mjs install-agents
-
-# 5. 启动前自检与防报错修复（自动备份/恢复损坏状态文件、清死锁、可选拉起 Codex）
+# 4. 启动前自检与防报错修复（加上 --launch 可在修复后直接启动 Codex）
 node ./plugins/codex-turbo/scripts/optimizer.mjs repair --launch
+
+# 5. 安装精简全局 AGENTS.md / 调优 config.toml（自动备份 config.toml.bak）
+node ./plugins/codex-turbo/scripts/optimizer.mjs install-agents
+node ./plugins/codex-turbo/scripts/optimizer.mjs tune --slim-plugins
 ```
 
-> **关于运行内存的说明**：Codex 桌面端基于桌面浏览器外壳运行，打开界面本身就会占用约 `700–900 MB`；`--slim-plugins` 可关闭多余后台重型插件减轻负载，若追求极致低内存（约 `100–150 MB`）可直接在终端运行 `codex`。
+Windows 用户也可以直接双击 [safe-launch.cmd](plugins/codex-turbo/scripts/safe-launch.cmd)（macOS/Linux 使用 [safe-launch.sh](plugins/codex-turbo/scripts/safe-launch.sh)）作为防报错安全启动入口。
 
 ---
 
-## 运行测试
+## 常见问题
+
+- **为什么 Codex 桌面端打开就会占 700～900 MB 内存？**
+  Codex 桌面端本身是基于 Electron/Chromium 浏览器外壳构建的，打开界面即会包含主进程、画面渲染、显卡与网络等进程；如果做纯代码或纯查文献任务想把内存压到 `~150 MB`，直接在终端运行 `codex` 即可。
+- **查文献需要开本地很多浏览器内核吗？**
+  不需要。Codex 联网查文献走的是服务端实时搜索能力，与本地桌面外壳的进程数量无关。
+- **遇到 `Target text not found` 报错正常吗？**
+  这是 `apply_edits` 的原子保护在拦截不匹配修改，保证不会把文件改乱；新版已支持行号偏移自动找回，并在未命中时附带最近似行号提示。
+
+---
+
+## 测试与开源协议
 
 ```bash
 npm test
 ```
 
-## 开源协议
-
-[MIT](LICENSE)
+基于 [MIT](LICENSE) 协议开源。
