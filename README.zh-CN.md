@@ -100,6 +100,9 @@ node ./plugins/codex-turbo/scripts/optimizer.mjs tune --slim-plugins
 
 # 4. 安装精简全局 AGENTS.md 模板
 node ./plugins/codex-turbo/scripts/optimizer.mjs install-agents
+
+# 5. 启动前自检与防报错修复（自动备份/恢复损坏状态文件、清死锁、可选拉起 Codex）
+node ./plugins/codex-turbo/scripts/optimizer.mjs repair --launch
 ```
 
 > **关于运行内存的说明**：Codex 桌面端基于桌面浏览器外壳运行，打开界面本身就会占用约 `700–900 MB`；`--slim-plugins` 可关闭多余后台重型插件减轻负载，若追求极致低内存（约 `100–150 MB`）可直接在终端运行 `codex`。

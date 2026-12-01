@@ -100,6 +100,9 @@ node ./plugins/codex-turbo/scripts/optimizer.mjs tune --slim-plugins
 
 # 4. Install concise global AGENTS.md
 node ./plugins/codex-turbo/scripts/optimizer.mjs install-agents
+
+# 5. Pre-launch self-heal guard (restore corrupt state/config from backup, clear stale locks & launch)
+node ./plugins/codex-turbo/scripts/optimizer.mjs repair --launch
 ```
 
 > **Note on Desktop RAM:** Codex Desktop runs inside an Electron/Chromium shell (~700–900 MB baseline). Disabling unused heavy plugins (`--slim-plugins`) and keeping threads short reduces extra helper overhead; for minimal RAM (~100–150 MB), run `codex` directly in the terminal.

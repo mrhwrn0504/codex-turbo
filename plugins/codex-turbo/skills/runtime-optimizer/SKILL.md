@@ -42,3 +42,8 @@ Run all commands from the `codex-turbo` plugin root (or pass `--codex-home <path
    ```bash
    node ./scripts/optimizer.mjs install-agents
    ```
+
+6. **Run pre-launch self-healing guard (restores corrupt JSON/TOML from backup, cleans stale locks)**:
+   ```bash
+   node ./scripts/optimizer.mjs repair --launch
+   ```

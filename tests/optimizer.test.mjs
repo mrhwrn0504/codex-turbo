@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { patchConfigToml, scanCleanupCandidates } from '../plugins/codex-turbo/scripts/optimizer.mjs';
+import { patchConfigToml, repairCodexState, scanCleanupCandidates } from '../plugins/codex-turbo/scripts/optimizer.mjs';
 
 test('scanCleanupCandidates detects only tagged Cargo targets and stale caches, preserving source', async () => {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-turbo-opt-'));
@@ -45,4 +45,32 @@ test('patchConfigToml tunes reasoning effort, enables memories, adds profiles, a
   assert.match(out, /\[profiles\.fast\]/);
   assert.match(out, /\[plugins\."chrome@openai-bundled"\]\nenabled = false/);
   assert.match(out, /\[plugins\."browser@openai-bundled"\]\nenabled = true/);
+});
+
+test('repairCodexState restores corrupt global state JSON, removes bad cua_repl stub, and clears stale locks', async () => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-turbo-repair-'));
+  try {
+    await fs.writeFile(path.join(tmp, '.codex-global-state.json'), '{"broken":', 'utf8');
+    await fs.writeFile(path.join(tmp, '.codex-global-state.json.bak'), '{"ok":true}', 'utf8');
+    await fs.writeFile(
+      path.join(tmp, 'config.toml'),
+      'model = "gpt-6-luna"\n\n[mcp_servers.cua_repl]\ncommand = \'C:\\Program Files\\WindowsApps\\OpenAI.Codex\\app\\ChatGPT.exe\'\nenabled = false\n',
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmp, 'thread-writer-locks'), { recursive: true });
+    await fs.writeFile(path.join(tmp, 'thread-writer-locks', '.coordination.lock'), '');
+    await fs.writeFile(path.join(tmp, 'thread-writer-locks', 'stale-thread.lock'), '');
+
+    const res = await repairCodexState(tmp, { checkProcess: false, validateCli: false });
+    const restored = JSON.parse(await fs.readFile(path.join(tmp, '.codex-global-state.json'), 'utf8'));
+    assert.deepEqual(restored, { ok: true });
+
+    const cfg = await fs.readFile(path.join(tmp, 'config.toml'), 'utf8');
+    assert.doesNotMatch(cfg, /\[mcp_servers\.cua_repl\]/);
+    assert.equal(await fs.access(path.join(tmp, 'thread-writer-locks', '.coordination.lock')).then(() => true, () => false), true);
+    assert.equal(await fs.access(path.join(tmp, 'thread-writer-locks', 'stale-thread.lock')).then(() => true, () => false), false);
+    assert.ok(res.actions.some(a => a.status === 'restored-from-backup'));
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -225,6 +225,141 @@ async function installAgents(codexHome, { force = false } = {}) {
   return { installed: true, backedUp: exists, path: dest };
 }
 
+function isCodexRunning() {
+  if (process.platform === 'win32') {
+    const res = spawnSync('tasklist', ['/FI', 'IMAGENAME eq ChatGPT.exe', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 3000 });
+    return Boolean(res.stdout && /ChatGPT\.exe/i.test(res.stdout));
+  }
+  const res = spawnSync('pgrep', ['-f', 'Codex|codex'], { encoding: 'utf8', timeout: 3000 });
+  return res.status === 0;
+}
+
+function findCodexExecutable() {
+  const inPath = checkBinary('codex');
+  if (inPath) return inPath;
+  if (process.platform === 'win32' && process.env.LOCALAPPDATA) {
+    const binDir = path.join(process.env.LOCALAPPDATA, 'OpenAI', 'Codex', 'bin');
+    try {
+      for (const d of fsSync.readdirSync(binDir)) {
+        const candidate = path.join(binDir, d, 'codex.exe');
+        if (fsSync.existsSync(candidate)) return candidate;
+      }
+    } catch {}
+  }
+  return null;
+}
+
+function validateConfigWithCli(codexExe, codexHome) {
+  if (!codexExe) return { checked: false, ok: true };
+  const res = spawnSync(codexExe, ['--strict-config', 'features', 'list'], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 5000,
+    env: { ...process.env, CODEX_HOME: codexHome },
+  });
+  return { checked: true, ok: res.status === 0, error: (res.stderr || '').trim() };
+}
+
+/** Validate and self-heal Codex state JSON, config.toml, and stale lock files before launch. */
+export async function repairCodexState(codexHome, { dryRun = false, checkProcess = true, validateCli = true } = {}) {
+  const actions = [];
+  const statePath = path.join(codexHome, '.codex-global-state.json');
+  const stateBak = path.join(codexHome, '.codex-global-state.json.bak');
+  const stateLastGood = path.join(codexHome, '.codex-global-state.json.last-good');
+
+  const tryReadValidJson = async p => {
+    try {
+      const raw = await fs.readFile(p, 'utf8');
+      JSON.parse(raw);
+      return raw;
+    } catch {
+      return null;
+    }
+  };
+
+  if (await fs.access(statePath).then(() => true, () => false)) {
+    const validRaw = await tryReadValidJson(statePath);
+    if (validRaw) {
+      if (!dryRun) await fs.writeFile(stateLastGood, validRaw, 'utf8');
+      actions.push({ item: '.codex-global-state.json', status: 'ok' });
+    } else {
+      const recovery = (await tryReadValidJson(stateLastGood)) || (await tryReadValidJson(stateBak));
+      if (recovery) {
+        if (!dryRun) {
+          await fs.copyFile(statePath, `${statePath}.corrupt.${Date.now()}`);
+          await fs.writeFile(statePath, recovery, 'utf8');
+        }
+        actions.push({ item: '.codex-global-state.json', status: dryRun ? 'would-restore' : 'restored-from-backup' });
+      } else {
+        actions.push({ item: '.codex-global-state.json', status: 'corrupt-no-backup' });
+      }
+    }
+  }
+
+  const cfgPath = path.join(codexHome, 'config.toml');
+  const cfgLastGood = path.join(codexHome, 'config.toml.last-good.bak');
+  const cfgBak = path.join(codexHome, 'config.toml.bak');
+  if (await fs.access(cfgPath).then(() => true, () => false)) {
+    let rawCfg = await fs.readFile(cfgPath, 'utf8');
+    const badStubRe = /\r?\n?\[mcp_servers\.cua_repl\]\r?\ncommand\s*=\s*['"][^'"]*ChatGPT\.exe['"]\r?\nenabled\s*=\s*false\r?\n?/g;
+    if (badStubRe.test(rawCfg)) {
+      rawCfg = rawCfg.replace(badStubRe, '\n');
+      if (!dryRun) await fs.writeFile(cfgPath, `${rawCfg.trimEnd()}\n`, 'utf8');
+      actions.push({ item: 'config.toml[cua_repl-stub]', status: dryRun ? 'would-clean' : 'cleaned' });
+    }
+
+    const codexExe = validateCli ? findCodexExecutable() : null;
+    const check = validateConfigWithCli(codexExe, codexHome);
+    if (check.checked && check.ok) {
+      if (!dryRun) await fs.writeFile(cfgLastGood, rawCfg, 'utf8');
+      actions.push({ item: 'config.toml', status: 'ok' });
+    } else if (check.checked && !check.ok) {
+      const fallback = await fs.access(cfgLastGood).then(() => cfgLastGood, () => null) || await fs.access(cfgBak).then(() => cfgBak, () => null);
+      if (fallback && !dryRun) {
+        await fs.copyFile(cfgPath, `${cfgPath}.corrupt.${Date.now()}`);
+        await fs.copyFile(fallback, cfgPath);
+      }
+      actions.push({ item: 'config.toml', status: fallback ? (dryRun ? 'would-restore' : 'restored-from-backup') : 'invalid', error: check.error });
+    }
+  }
+
+  const running = checkProcess && isCodexRunning();
+  if (!running) {
+    const lockDirs = [path.join(codexHome, 'thread-writer-locks'), path.join(codexHome, '.tmp')];
+    for (const dir of lockDirs) {
+      let entries;
+      try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { continue; }
+      for (const e of entries) {
+        if (!e.isFile() || !e.name.endsWith('.lock') || e.name === '.coordination.lock') continue;
+        const full = path.join(dir, e.name);
+        if (!dryRun) await fs.rm(full, { force: true });
+        actions.push({ item: full, status: dryRun ? 'would-unlock' : 'unlocked' });
+      }
+    }
+    try {
+      for (const e of await fs.readdir(codexHome, { withFileTypes: true })) {
+        if (e.isFile() && e.name.startsWith('..codex-global-state.json.tmp-')) {
+          const full = path.join(codexHome, e.name);
+          if (!dryRun) await fs.rm(full, { force: true });
+          actions.push({ item: e.name, status: dryRun ? 'would-clean' : 'cleaned' });
+        }
+      }
+    } catch {}
+  } else {
+    actions.push({ item: 'locks', status: 'skipped-codex-running' });
+  }
+
+  return { codexHome, dryRun, codexRunning: running, actions };
+}
+
+function launchCodexDesktop() {
+  const codexExe = findCodexExecutable();
+  if (!codexExe) return false;
+  const child = spawn(codexExe, ['app'], { detached: true, stdio: 'ignore', windowsHide: true });
+  child.unref();
+  return true;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const cmd = args[0] && !args[0].startsWith('-') ? args[0] : 'status';
@@ -254,8 +389,13 @@ async function main() {
       recent: Number(getArg('--recent')) || 15,
       currency: getArg('--currency') || 'USD',
     });
+  } else if (cmd === 'repair') {
+    result = await repairCodexState(codexHome, { dryRun: hasFlag('--dry-run') });
+    if (hasFlag('--launch') && !hasFlag('--dry-run')) {
+      result.launched = launchCodexDesktop();
+    }
   } else {
-    console.error('Usage: node optimizer.mjs <status|usage|clean|tune|install-agents> [--days 7] [--recent 15] [--currency USD|CNY] [--apply] [--dry-run] [--slim-plugins] [--archive-sessions] [--archive-dir DIR] [--force] [--codex-home DIR]');
+    console.error('Usage: node optimizer.mjs <status|usage|repair|clean|tune|install-agents> [--launch] [--days 7] [--recent 15] [--currency USD|CNY] [--apply] [--dry-run] [--slim-plugins] [--archive-sessions] [--archive-dir DIR] [--force] [--codex-home DIR]');
     process.exit(1);
   }
   console.log(JSON.stringify(result, null, 2));
