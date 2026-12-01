@@ -16,6 +16,11 @@ Run all commands from the `codex-turbo` plugin root (or pass `--codex-home <path
    node ./scripts/optimizer.mjs status
    ```
 
+   To inspect cumulative tokens, cache hit rate, context window usage, quota limits, and reference API cost:
+   ```bash
+   node ./scripts/optimizer.mjs usage --days 7 --currency CNY
+   ```
+
 2. **Preview safe disk cleanup (dry-run by default)**:
    ```bash
    node ./scripts/optimizer.mjs clean --dry-run

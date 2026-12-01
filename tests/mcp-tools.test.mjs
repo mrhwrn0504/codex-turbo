@@ -115,7 +115,7 @@ test('MCP stdio server responds to initialize, tools/list, and tools/call', asyn
     });
 
     assert.equal(responses[0].result.serverInfo.name, 'codex-turbo');
-    assert.equal(responses[1].result.tools.length, 5);
+    assert.equal(responses[1].result.tools.length, 6);
     assert.match(responses[2].result.content[0].text, /Checks: 1\/1 passed/);
   } finally {
     child.kill();

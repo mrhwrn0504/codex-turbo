@@ -4,6 +4,7 @@ import { runChecks } from './checks.mjs';
 import { applyEdits } from './edits.mjs';
 import { quickOutline, readSlices } from './outline.mjs';
 import { batchSearch } from './search.mjs';
+import { usageStats } from './telemetry.mjs';
 
 const SERVER_INFO = { name: 'codex-turbo', version: '0.1.0' };
 const PROTOCOL_VERSION = '2024-11-05';
@@ -154,6 +155,18 @@ const TOOLS = [
       required: ['commands'],
     },
   },
+  {
+    name: 'usage_stats',
+    description: 'Inspect cumulative tokens, prompt cache hit rate, context window usage, quota limits, and reference API cost from local Codex sessions.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        days: { type: 'integer', minimum: 1, maximum: 365 },
+        recent: { type: 'integer', minimum: 1, maximum: 50 },
+        currency: { type: 'string', enum: ['USD', 'CNY'] },
+      },
+    },
+  },
 ];
 
 const HANDLERS = {
@@ -162,6 +175,7 @@ const HANDLERS = {
   read_slices: readSlices,
   apply_edits: applyEdits,
   run_checks: runChecks,
+  usage_stats: usageStats,
 };
 
 function send(msg) {

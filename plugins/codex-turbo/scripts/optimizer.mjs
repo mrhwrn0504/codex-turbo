@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectUsageSummary } from '../mcp/telemetry.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
@@ -245,8 +246,15 @@ async function main() {
     result = await runTune(codexHome, { slimPlugins: hasFlag('--slim-plugins'), dryRun: hasFlag('--dry-run') });
   } else if (cmd === 'install-agents') {
     result = await installAgents(codexHome, { force: hasFlag('--force') });
+  } else if (cmd === 'usage') {
+    result = await collectUsageSummary({
+      codexHome,
+      days: Number(getArg('--days')) || 7,
+      recent: Number(getArg('--recent')) || 15,
+      currency: getArg('--currency') || 'USD',
+    });
   } else {
-    console.error('Usage: node optimizer.mjs <status|clean|tune|install-agents> [--apply] [--dry-run] [--slim-plugins] [--archive-sessions] [--archive-dir DIR] [--force] [--codex-home DIR]');
+    console.error('Usage: node optimizer.mjs <status|usage|clean|tune|install-agents> [--days 7] [--recent 15] [--currency USD|CNY] [--apply] [--dry-run] [--slim-plugins] [--archive-sessions] [--archive-dir DIR] [--force] [--codex-home DIR]');
     process.exit(1);
   }
   console.log(JSON.stringify(result, null, 2));

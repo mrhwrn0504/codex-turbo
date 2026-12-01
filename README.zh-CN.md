@@ -75,6 +75,7 @@ sh ./install.sh
 | `read_slices` | 一次精准读取多处指定行号片段（`path:start-end`） | 输出严格控制在 `<= 8.8 KB` |
 | `apply_edits` | 多文件/多处原子修改或新建文件，可顺带执行 `verify` 验证 | 默认失败整批回滚（支持 `bestEffort: true`） |
 | `run_checks` | 并发运行最多 12 条构建/测试/检查命令 | 自动折叠冗余日志，只保留关键报错 |
+| `usage_stats` | 读取本地会话统计累计 Token、缓存命中率、上下文窗口占用、限额与 API 参考费用 | 完全离线解析，支持 USD / CNY |
 
 ### 高效思考与交付规范（`turbo-workflow` + `AGENTS.global.md`）
 - **先定位后读取**：跳过 `node_modules`、`target`、`dist`、`.git` 等大目录。
@@ -86,6 +87,9 @@ sh ./install.sh
 ```bash
 # 1. 体检 ~/.codex 磁盘占用、ripgrep 状态与可清理项
 node ./plugins/codex-turbo/scripts/optimizer.mjs status
+
+# 查看近 7 天累计 Token、缓存命中率、上下文窗口占用与 API 参考费用（支持 CNY）
+node ./plugins/codex-turbo/scripts/optimizer.mjs usage --days 7 --currency CNY
 
 # 2. 预览 / 执行安全清理（仅清理 worktree 编译残留与过期缓存，不动用户源码）
 node ./plugins/codex-turbo/scripts/optimizer.mjs clean --dry-run
