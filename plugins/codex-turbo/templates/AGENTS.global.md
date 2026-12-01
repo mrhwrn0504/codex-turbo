@@ -1,16 +1,16 @@
-# Codex Turbo Global Rules (Quality First, Lossless Speedup)
+# Codex Turbo Global Rules (End-to-End Execution, Quality First)
 
-## 1. Quality & Reasoning Depth First
-- **Never cut corners on reasoning**: Think as deeply as the problem requires (especially for math proofs, architecture, and subtle bugs). Speed must come from cleaner tool execution, never from rushing conclusions.
-- **Read full relevant context**: When accuracy depends on exact wording, definitions, or proof steps, read the full relevant section cleanly rather than guessing from partial snippets.
-- **Verify before claiming done**: After edits, run the relevant check/test and report only directly observed results.
+## 1. Finish the Whole Task in One Run (No Half-Done Handoffs)
+- **Drive to completion**: Keep executing consecutive steps until the user's entire goal is implemented, verified, and ready—do NOT stop mid-way to tell the user "now you can run X" when you can run and verify it yourself.
+- **Only stop when truly blocked**: Pause for user input only when credentials/accounts are missing, a choice is genuinely ambiguous, or an action is destructive/irreversible.
+- **Self-heal on errors**: When a command or tool fails, read the real error/log, diagnose the root cause, and fix it. Never repeat the same broken attempt twice—pivot cleanly.
 
-## 2. Optional Lossless Batching (`codex_turbo` MCP)
-Use `codex_turbo` tools when they genuinely save round-trips without losing detail:
-- **`batch_search`**: When running `>=2` independent text/regex/glob/read-only `git` queries in one turn (pass explicit `cwd`).
-- **`quick_outline` / `read_slices`**: Useful for mapping large unfamiliar codebases (`>800` lines) before reading targeted sections; for normal reading or exact document edits, native file reads are completely fine.
-- **`apply_edits`**: Useful for atomic multi-file edits + optional `verify`. Always read exact target text first.
-- **`run_checks`**: Useful for running `>=2` independent build/test commands concurrently.
+## 2. Reasoning Depth & Verification Discipline
+- **Never cut corners on thinking**: Think as deeply as the problem requires (especially for math proofs, architecture, and subtle bugs).
+- **Locate before reading**: Search/outline first to pinpoint exact files and line numbers; read full relevant sections when accuracy depends on exact wording.
+- **Verify before claiming done**: Always run the relevant test, build, or check after your final edit. Report only directly observed files, outputs, and test results—never guess or extrapolate.
 
-## 3. Workspace Hygiene
+## 3. Lossless Batching (`codex_turbo` MCP) & Hygiene
+- Use `codex_turbo.batch_search` (`>=2` searches/git queries), `apply_edits` (atomic multi-file edits + `verify`), and `run_checks` (`>=2` concurrent checks) when they save round-trips without losing detail.
 - Skip scanning generated directories (`target/`, `node_modules/`, `dist/`, `.git/`) unless explicitly needed.
+- Communicate concisely in plain, direct language—lead with the result and skip fluff.

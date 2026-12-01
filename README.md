@@ -65,9 +65,10 @@ flowchart LR
 | **`run_checks`** | Run up to 12 commands concurrently | Folds passing noise; preserves head/tail of failures |
 | **`usage_stats`** | Parse local rollout logs for tokens, cache hit rate, context %, quota & ref API cost | 100% offline, supports `USD` / `CNY` |
 
-### 2. Quality-First Engineering Workflow (`turbo-workflow` + `AGENTS.global.md`)
-- Preserves full reasoning depth on complex tasks while eliminating redundant round-trips.
-- Enforces reading exact lines before editing and running targeted verification before reporting completion.
+### 2. End-to-End Execution Workflow (`turbo-workflow` + `AGENTS.global.md`)
+- **Finish the whole task in one run**: Keeps driving through implementation, debugging, and verification until done—no half-finished handoffs.
+- **Root-cause pivoting & full reasoning depth**: Inspects real logs on failure and pivots after two failed tries while preserving `high` reasoning depth.
+- **Verify before reporting**: Runs targeted checks after every final edit and reports only observed results concisely.
 
 ### 3. Runtime & Disk Optimizer + Startup Self-Healing Guard
 - **Safe Disk Cleanup**: Removes only verified Cargo `target/` (`CACHEDIR.TAG`), worktree `node_modules/`, and stale caches without touching uncommitted source files.
