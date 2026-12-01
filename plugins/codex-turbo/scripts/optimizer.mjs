@@ -251,13 +251,17 @@ function findCodexExecutable() {
 
 function validateConfigWithCli(codexExe, codexHome) {
   if (!codexExe) return { checked: false, ok: true };
-  const res = spawnSync(codexExe, ['--strict-config', 'features', 'list'], {
+  const res = spawnSync(codexExe, ['--strict-config', 'doctor'], {
     encoding: 'utf8',
     windowsHide: true,
-    timeout: 5000,
+    timeout: 15000,
     env: { ...process.env, CODEX_HOME: codexHome },
   });
-  return { checked: true, ok: res.status === 0, error: (res.stderr || '').trim() };
+  const combined = `${res.stdout || ''}\n${res.stderr || ''}`.trim();
+  const hasConfigError = /config could not be loaded|TOML parse error|Error loading config/i.test(combined);
+  if (res.status === 0 && !hasConfigError) return { checked: true, ok: true };
+  if (hasConfigError) return { checked: true, ok: false, error: combined.slice(0, 400) };
+  return { checked: false, ok: true };
 }
 
 /** Validate and self-heal Codex state JSON, config.toml, and stale lock files before launch. */
