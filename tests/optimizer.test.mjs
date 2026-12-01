@@ -39,7 +39,7 @@ test('patchConfigToml tunes reasoning effort, enables memories, adds profiles, a
   ].join('\n');
 
   const out = patchConfigToml(input, { slimPlugins: true });
-  assert.match(out, /^model_reasoning_effort = "medium"$/m);
+  assert.match(out, /^model_reasoning_effort = "high"$/m);
   assert.match(out, /^memories = true$/m);
   assert.match(out, /\[profiles\.deep\]/);
   assert.match(out, /\[profiles\.fast\]/);

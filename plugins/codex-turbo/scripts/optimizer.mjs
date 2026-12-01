@@ -111,14 +111,16 @@ export async function scanCleanupCandidates(codexHome, { minSessionMB = 50, minA
   return candidates;
 }
 
-/** Patch config.toml cleanly to tune reasoning effort, memories, and optional plugin slimming. */
-export function patchConfigToml(raw, { reasoningEffort = 'medium', enableMemories = true, slimPlugins = false } = {}) {
+/** Patch config.toml cleanly to preserve reasoning depth, enable memories, and optionally slim plugins. */
+export function patchConfigToml(raw, { reasoningEffort = null, enableMemories = true, slimPlugins = false } = {}) {
   let text = String(raw || '').replace(/\r\n/g, '\n');
 
-  if (/^model_reasoning_effort\s*=.*$/m.test(text)) {
-    text = text.replace(/^model_reasoning_effort\s*=.*$/m, `model_reasoning_effort = "${reasoningEffort}"`);
-  } else {
-    text = `model_reasoning_effort = "${reasoningEffort}"\n${text}`;
+  if (reasoningEffort) {
+    if (/^model_reasoning_effort\s*=.*$/m.test(text)) {
+      text = text.replace(/^model_reasoning_effort\s*=.*$/m, `model_reasoning_effort = "${reasoningEffort}"`);
+    } else {
+      text = `model_reasoning_effort = "${reasoningEffort}"\n${text}`;
+    }
   }
 
   if (enableMemories) {
