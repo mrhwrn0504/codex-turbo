@@ -1,0 +1,39 @@
+{
+  "name": "codex-turbo",
+  "version": "0.1.0",
+  "description": "Cut Codex reasoning waste, token usage, disk bloat, and runtime memory with batched local MCP tools, symbol outlines, engineering discipline skills, and a cross-platform runtime optimizer.",
+  "author": {
+    "name": "codex-turbo contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "codex",
+    "performance",
+    "token-optimization",
+    "memory-optimization",
+    "mcp",
+    "ripgrep",
+    "workflow"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Codex Turbo",
+    "shortDescription": "Faster reasoning, lower token burn & leaner Codex memory",
+    "longDescription": "Batches multi-query code searches, symbol outlines, atomic multi-file edits, and concurrent test checks into compact <=8.8 KB MCP calls while providing runtime memory diagnostics, safe worktree/cache cleanup, and high-signal engineering workflow skills.",
+    "developerName": "codex-turbo",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Audit Codex runtime memory and C-drive disk usage",
+      "Map symbols in large files before editing",
+      "Batch search, multi-file edits, and verification in fewer turns"
+    ],
+    "brandColor": "#0EA5E9",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg"
+  }
+}

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node-version: ['20', '22']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Run unit and MCP tests
+        run: npm test
+      - name: Validate JSON manifests
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            for (const f of ['package.json', '.agents/plugins/marketplace.json', 'plugins/codex-turbo/.codex-plugin/plugin.json', 'plugins/codex-turbo/.mcp.json']) {
+              JSON.parse(fs.readFileSync(f, 'utf8'));
+            }
+            console.log('All manifests valid.');
+          "

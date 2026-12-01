@@ -1,0 +1,181 @@
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+export const MAX_INLINE_BYTES = 8800;
+export const DEFAULT_MAX_CHARS = 8200;
+
+export const IGNORED_DIRS = new Set([
+  '.git',
+  'node_modules',
+  'target',
+  'dist',
+  'build',
+  '.next',
+  '.nuxt',
+  '.cache',
+  '.venv',
+  'venv',
+  '__pycache__',
+  '.turbo',
+  'coverage',
+]);
+
+let cachedRgPath;
+
+/** Locate ripgrep (`rg` / `rg.exe`) once per process. */
+export function findRipgrep() {
+  if (cachedRgPath !== undefined) return cachedRgPath;
+  const cmd = process.platform === 'win32' ? 'where.exe' : 'which';
+  const res = spawnSync(cmd, ['rg'], { encoding: 'utf8', windowsHide: true, timeout: 2000 });
+  if (res.status === 0 && res.stdout) {
+    const first = res.stdout.split(/\r?\n/).map(s => s.trim()).find(Boolean);
+    if (first) {
+      cachedRgPath = first;
+      return cachedRgPath;
+    }
+  }
+  cachedRgPath = null;
+  return null;
+}
+
+/** Resolve target path and ensure it stays inside `cwd` unless `allowOutside` is enabled. */
+export function resolveScopedPath(cwd, targetPath, { allowOutside = process.env.CODEX_TURBO_ALLOW_OUTSIDE_CWD === '1' } = {}) {
+  const base = path.resolve(cwd || process.cwd());
+  const resolved = path.resolve(base, targetPath || '.');
+  if (!allowOutside) {
+    const rel = path.relative(base, resolved);
+    if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+      throw new Error(`Path escapes workspace cwd: ${targetPath}`);
+    }
+  }
+  return resolved;
+}
+
+/** Cap text strictly by UTF-8 byte length and character limit. */
+export function capOutput(text, maxChars = DEFAULT_MAX_CHARS) {
+  const safeChars = Math.max(400, Math.min(Number(maxChars) || DEFAULT_MAX_CHARS, MAX_INLINE_BYTES));
+  let out = String(text ?? '');
+  if (out.length > safeChars) {
+    out = `${out.slice(0, safeChars - 48)}\n... [truncated to ${safeChars} chars]`;
+  }
+  while (Buffer.byteLength(out, 'utf8') > MAX_INLINE_BYTES) {
+    const ratio = MAX_INLINE_BYTES / Buffer.byteLength(out, 'utf8');
+    const nextLen = Math.max(100, Math.floor(out.length * ratio * 0.92));
+    out = `${out.slice(0, nextLen)}\n... [truncated to <=8.8KB UTF-8]`;
+  }
+  return out;
+}
+
+/** Fold long command output preserving head and tail lines. */
+export function foldHeadTail(text, maxLines = 40, maxBytes = 2400) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  let body;
+  if (lines.length <= maxLines) {
+    body = lines.join('\n');
+  } else {
+    const headCount = Math.ceil(maxLines * 0.45);
+    const tailCount = maxLines - headCount;
+    body = [
+      ...lines.slice(0, headCount),
+      `... [${lines.length - maxLines} lines omitted] ...`,
+      ...lines.slice(-tailCount),
+    ].join('\n');
+  }
+  if (Buffer.byteLength(body, 'utf8') <= maxBytes) return body;
+  const half = Math.floor(maxBytes * 0.42);
+  return `${body.slice(0, half)}\n... [output folded] ...\n${body.slice(-half)}`;
+}
+
+/** Run an external command asynchronously with timeout and captured output. */
+export function execAsync(command, args, { cwd, timeoutMs = 60000, shell = false } = {}) {
+  return new Promise(resolve => {
+    const started = Date.now();
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const child = spawn(command, args, {
+      cwd,
+      shell,
+      windowsHide: true,
+      env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
+    });
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try { child.kill('SIGTERM'); } catch {}
+      resolve({ code: 124, stdout, stderr: `${stderr}\n[Timed out after ${timeoutMs}ms]`.trim(), durationMs: Date.now() - started, timedOut: true });
+    }, timeoutMs);
+
+    child.stdout?.on('data', chunk => {
+      if (stdout.length < 256 * 1024) stdout += chunk.toString('utf8');
+    });
+    child.stderr?.on('data', chunk => {
+      if (stderr.length < 128 * 1024) stderr += chunk.toString('utf8');
+    });
+    child.on('error', err => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ code: 1, stdout, stderr: err.message, durationMs: Date.now() - started, timedOut: false });
+    });
+    child.on('close', code => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ code: code ?? 1, stdout, stderr, durationMs: Date.now() - started, timedOut: false });
+    });
+  });
+}
+
+/** Walk workspace files while skipping ignored build/vendor directories. */
+export async function walkFiles(rootDir, { maxFiles = 6000 } = {}) {
+  const results = [];
+  const queue = [rootDir];
+  while (queue.length > 0 && results.length < maxFiles) {
+    const dir = queue.shift();
+    let entries;
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (results.length >= maxFiles) break;
+      if (entry.isDirectory()) {
+        if (!IGNORED_DIRS.has(entry.name)) queue.push(path.join(dir, entry.name));
+      } else if (entry.isFile()) {
+        results.push(path.join(dir, entry.name));
+      }
+    }
+  }
+  return results;
+}
+
+/** Convert simple glob (`*`, `**`, `?`, `{a,b}`) to RegExp. */
+export function globToRegExp(globPattern) {
+  let pat = String(globPattern || '*').replace(/\\/g, '/').trim();
+  pat = pat.replace(/\{([^{}]+)\}/g, (_, inner) => `(?:${inner.split(',').map(p => p.trim()).join('|')})`);
+  let re = '^';
+  for (let i = 0; i < pat.length; i++) {
+    const c = pat[i];
+    if (c === '*') {
+      if (pat[i + 1] === '*') {
+        re += '.*';
+        i++;
+        if (pat[i + 1] === '/') i++;
+      } else {
+        re += '[^/]*';
+      }
+    } else if (c === '?') {
+      re += '[^/]';
+    } else if ('^$.|+()[]\\'.includes(c)) {
+      re += `\\${c}`;
+    } else {
+      re += c;
+    }
+  }
+  re += '$';
+  return new RegExp(re, 'i');
+}

@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PLUGIN_ROOT = path.resolve(__dirname, '..');
+
+export function getCodexHome(customHome) {
+  return path.resolve(customHome || process.env.CODEX_HOME || path.join(os.homedir(), '.codex'));
+}
+
+async function dirSizeBytes(dirPath) {
+  let total = 0;
+  const stack = [dirPath];
+  while (stack.length) {
+    const cur = stack.pop();
+    let entries;
+    try { entries = await fs.readdir(cur, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      const full = path.join(cur, e.name);
+      if (e.isDirectory()) stack.push(full);
+      else if (e.isFile()) {
+        try { total += (await fs.stat(full)).size; } catch {}
+      }
+    }
+  }
+  return total;
+}
+
+function checkBinary(name) {
+  const cmd = process.platform === 'win32' ? 'where.exe' : 'which';
+  const res = spawnSync(cmd, [name], { encoding: 'utf8', windowsHide: true, timeout: 3000 });
+  if (res.status !== 0 || !res.stdout) return null;
+  return res.stdout.split(/\r?\n/).map(s => s.trim()).find(Boolean) || null;
+}
+
+/** Find safe cleanup candidates inside CODEX_HOME without touching user source code. */
+export async function scanCleanupCandidates(codexHome, { minSessionMB = 50, minAgeDays = 7 } = {}) {
+  const candidates = { buildArtifacts: [], staleCaches: [], largeOldSessions: [] };
+
+  const worktreesDir = path.join(codexHome, 'worktrees');
+  const walkBuildDirs = async (dir, depth = 0) => {
+    if (depth > 4) return;
+    let entries;
+    try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (!e.isDirectory()) continue;
+      const full = path.join(dir, e.name);
+      if (e.name === 'target') {
+        const hasTag = await fs.access(path.join(full, 'CACHEDIR.TAG')).then(() => true, () => false);
+        if (hasTag) {
+          candidates.buildArtifacts.push({ path: full, kind: 'cargo-target', bytes: await dirSizeBytes(full) });
+          continue;
+        }
+      } else if (e.name === 'node_modules') {
+        candidates.buildArtifacts.push({ path: full, kind: 'node_modules', bytes: await dirSizeBytes(full) });
+        continue;
+      }
+      await walkBuildDirs(full, depth + 1);
+    }
+  };
+  await walkBuildDirs(worktreesDir);
+
+  try {
+    const rootEntries = await fs.readdir(codexHome, { withFileTypes: true });
+    for (const e of rootEntries) {
+      if (e.isFile() && e.name.startsWith('..codex-global-state.json.tmp-')) {
+        const full = path.join(codexHome, e.name);
+        candidates.staleCaches.push({ path: full, kind: 'tmp-state', bytes: (await fs.stat(full)).size });
+      }
+    }
+  } catch {}
+
+  const catalogDir = path.join(codexHome, 'cache', 'remote_plugin_catalog');
+  try {
+    const files = (await fs.readdir(catalogDir, { withFileTypes: true }))
+      .filter(e => e.isFile())
+      .map(e => path.join(catalogDir, e.name));
+    const stats = await Promise.all(files.map(async f => ({ path: f, stat: await fs.stat(f) })));
+    stats.sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs);
+    for (const old of stats.slice(1)) {
+      candidates.staleCaches.push({ path: old.path, kind: 'old-catalog-cache', bytes: old.stat.size });
+    }
+  } catch {}
+
+  const sessionsDir = path.join(codexHome, 'sessions');
+  const cutoffMs = Date.now() - minAgeDays * 86400_000;
+  const minBytes = minSessionMB * 1024 * 1024;
+  const walkSessions = async dir => {
+    let entries;
+    try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) await walkSessions(full);
+      else if (e.isFile()) {
+        try {
+          const st = await fs.stat(full);
+          if (st.size >= minBytes && st.mtimeMs < cutoffMs) {
+            candidates.largeOldSessions.push({ path: full, bytes: st.size, mtime: st.mtime.toISOString() });
+          }
+        } catch {}
+      }
+    }
+  };
+  await walkSessions(sessionsDir);
+  return candidates;
+}
+
+/** Patch config.toml cleanly to tune reasoning effort, memories, and optional plugin slimming. */
+export function patchConfigToml(raw, { reasoningEffort = 'medium', enableMemories = true, slimPlugins = false } = {}) {
+  let text = String(raw || '').replace(/\r\n/g, '\n');
+
+  if (/^model_reasoning_effort\s*=.*$/m.test(text)) {
+    text = text.replace(/^model_reasoning_effort\s*=.*$/m, `model_reasoning_effort = "${reasoningEffort}"`);
+  } else {
+    text = `model_reasoning_effort = "${reasoningEffort}"\n${text}`;
+  }
+
+  if (enableMemories) {
+    if (/^\[features\]/m.test(text)) {
+      if (!/^memories\s*=/m.test(text)) {
+        text = text.replace(/^\[features\]\s*$/m, '[features]\nmemories = true');
+      }
+    } else {
+      text = `${text.trimEnd()}\n\n[features]\nmemories = true\n`;
+    }
+  }
+
+  if (!/^\[profiles\.deep\]/m.test(text)) {
+    text = `${text.trimEnd()}\n\n[profiles.deep]\nmodel_reasoning_effort = "high"\n`;
+  }
+  if (!/^\[profiles\.fast\]/m.test(text)) {
+    text = `${text.trimEnd()}\n\n[profiles.fast]\nmodel_reasoning_effort = "low"\n`;
+  }
+
+  if (slimPlugins) {
+    const heavy = [
+      'unified-computer-use@openai-bundled',
+      'computer-use@openai-bundled',
+      'chrome@openai-bundled',
+      'documents@openai-primary-runtime',
+      'pdf@openai-primary-runtime',
+      'spreadsheets@openai-primary-runtime',
+      'presentations@openai-primary-runtime',
+      'template-creator@openai-primary-runtime',
+    ];
+    for (const id of heavy) {
+      const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`(\\[plugins\\."${escaped}"\\]\\s*\\nenabled\\s*=\\s*)true`, 'm');
+      text = text.replace(re, '$1false');
+    }
+  }
+
+  return `${text.trimEnd()}\n`;
+}
+
+async function runStatus(codexHome) {
+  const rg = checkBinary('rg');
+  const codex = checkBinary('codex');
+  const dirs = ['sessions', 'worktrees', 'plugins', 'archived_sessions', 'cache', 'generated_images', '.tmp'];
+  const sizes = {};
+  for (const d of dirs) {
+    sizes[d] = Number(((await dirSizeBytes(path.join(codexHome, d))) / (1024 * 1024)).toFixed(2));
+  }
+  const hasAgents = await fs.access(path.join(codexHome, 'AGENTS.md')).then(() => true, () => false);
+  const candidates = await scanCleanupCandidates(codexHome);
+  return {
+    codexHome,
+    nodeVersion: process.version,
+    ripgrep: rg || 'missing (install BurntSushi.ripgrep or brew/apt ripgrep)',
+    codexCli: codex || 'not in PATH',
+    hasGlobalAgentsMd: hasAgents,
+    folderSizesMB: sizes,
+    cleanupCandidates: candidates,
+  };
+}
+
+async function runClean(codexHome, { dryRun = true, archiveSessions = false, archiveDir } = {}) {
+  const candidates = await scanCleanupCandidates(codexHome);
+  const actions = [];
+  for (const item of [...candidates.buildArtifacts, ...candidates.staleCaches]) {
+    if (!dryRun) await fs.rm(item.path, { recursive: true, force: true });
+    actions.push({ action: dryRun ? 'would-remove' : 'removed', kind: item.kind, path: item.path, mb: Number((item.bytes / (1024 * 1024)).toFixed(2)) });
+  }
+  if (archiveSessions && candidates.largeOldSessions.length > 0) {
+    const destRoot = path.resolve(archiveDir || path.join(codexHome, 'archived_sessions'));
+    if (!dryRun) await fs.mkdir(destRoot, { recursive: true });
+    for (const s of candidates.largeOldSessions) {
+      const dest = path.join(destRoot, path.basename(s.path));
+      if (!dryRun) await fs.rename(s.path, dest);
+      actions.push({ action: dryRun ? 'would-archive' : 'archived', path: s.path, dest, mb: Number((s.bytes / (1024 * 1024)).toFixed(2)) });
+    }
+  }
+  return { dryRun, actions };
+}
+
+async function runTune(codexHome, { slimPlugins = false, dryRun = false } = {}) {
+  const cfgPath = path.join(codexHome, 'config.toml');
+  let raw = '';
+  try { raw = await fs.readFile(cfgPath, 'utf8'); } catch {}
+  const patched = patchConfigToml(raw, { slimPlugins });
+  if (!dryRun) {
+    await fs.mkdir(codexHome, { recursive: true });
+    if (raw) await fs.writeFile(`${cfgPath}.bak`, raw, 'utf8');
+    await fs.writeFile(cfgPath, patched, 'utf8');
+  }
+  return { configPath: cfgPath, dryRun, backedUp: Boolean(raw && !dryRun), slimPlugins };
+}
+
+async function installAgents(codexHome, { force = false } = {}) {
+  const src = path.join(PLUGIN_ROOT, 'templates', 'AGENTS.global.md');
+  const dest = path.join(codexHome, 'AGENTS.md');
+  const exists = await fs.access(dest).then(() => true, () => false);
+  if (exists && !force) {
+    return { installed: false, reason: 'AGENTS.md already exists (pass --force to backup and replace)', path: dest };
+  }
+  if (exists) await fs.copyFile(dest, `${dest}.bak`);
+  await fs.mkdir(codexHome, { recursive: true });
+  await fs.copyFile(src, dest);
+  return { installed: true, backedUp: exists, path: dest };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const cmd = args[0] && !args[0].startsWith('-') ? args[0] : 'status';
+  const hasFlag = f => args.includes(f);
+  const getArg = name => {
+    const i = args.indexOf(name);
+    return i >= 0 && args[i + 1] ? args[i + 1] : undefined;
+  };
+  const codexHome = getCodexHome(getArg('--codex-home'));
+
+  let result;
+  if (cmd === 'status' || cmd === 'doctor') result = await runStatus(codexHome);
+  else if (cmd === 'clean') {
+    result = await runClean(codexHome, {
+      dryRun: hasFlag('--dry-run') || !hasFlag('--apply'),
+      archiveSessions: hasFlag('--archive-sessions'),
+      archiveDir: getArg('--archive-dir'),
+    });
+  } else if (cmd === 'tune') {
+    result = await runTune(codexHome, { slimPlugins: hasFlag('--slim-plugins'), dryRun: hasFlag('--dry-run') });
+  } else if (cmd === 'install-agents') {
+    result = await installAgents(codexHome, { force: hasFlag('--force') });
+  } else {
+    console.error('Usage: node optimizer.mjs <status|clean|tune|install-agents> [--apply] [--dry-run] [--slim-plugins] [--archive-sessions] [--archive-dir DIR] [--force] [--codex-home DIR]');
+    process.exit(1);
+  }
+  console.log(JSON.stringify(result, null, 2));
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  void main();
+}

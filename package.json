@@ -1,0 +1,17 @@
+{
+  "name": "codex-turbo",
+  "version": "0.1.0",
+  "description": "Open-source performance, token-quota, reasoning-efficiency, and runtime-memory optimizer plugin for OpenAI Codex (CLI & Desktop).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "bin": {
+    "codex-turbo": "./plugins/codex-turbo/scripts/install.mjs",
+    "codex-turbo-mcp": "./plugins/codex-turbo/mcp/server.mjs"
+  }
+}

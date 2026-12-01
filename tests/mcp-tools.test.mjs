@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { runChecks } from '../plugins/codex-turbo/mcp/checks.mjs';
+import { applyEdits } from '../plugins/codex-turbo/mcp/edits.mjs';
+import { quickOutline, readSlices } from '../plugins/codex-turbo/mcp/outline.mjs';
+import { batchSearch } from '../plugins/codex-turbo/mcp/search.mjs';
+import { MAX_INLINE_BYTES } from '../plugins/codex-turbo/mcp/utils.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SERVER_PATH = path.resolve(__dirname, '../plugins/codex-turbo/mcp/server.mjs');
+
+test('batchSearch, quickOutline, readSlices, applyEdits (with atomic rollback), and runChecks', async () => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-turbo-mcp-'));
+  try {
+    await fs.writeFile(
+      path.join(tmp, 'sample.js'),
+      [
+        'export function alpha(x) {',
+        '  return x + 1;',
+        '}',
+        '',
+        'export function beta(y) {',
+        '  return y * 2;',
+        '}',
+      ].join('\n'),
+      'utf8',
+    );
+    await fs.writeFile(path.join(tmp, 'notes.md'), '# Title\n\n## Details\nhello turbo\n', 'utf8');
+
+    const searchRes = await batchSearch({
+      cwd: tmp,
+      queries: [
+        { type: 'text', pattern: 'alpha' },
+        { type: 'glob', pattern: '*.md' },
+      ],
+    });
+    assert.match(searchRes, /sample\.js:1:/);
+    assert.match(searchRes, /notes\.md/);
+    assert.ok(Buffer.byteLength(searchRes, 'utf8') <= MAX_INLINE_BYTES);
+
+    const outlineRes = await quickOutline({ cwd: tmp, paths: ['sample.js', 'notes.md'] });
+    assert.match(outlineRes, /L1: export function alpha/);
+    assert.match(outlineRes, /L3: ## Details/);
+
+    const sliceRes = await readSlices({ cwd: tmp, lineRanges: ['sample.js:5-7'] });
+    assert.match(sliceRes, /5: export function beta/);
+
+    await assert.rejects(
+      () => applyEdits({
+        cwd: tmp,
+        edits: [
+          { path: 'sample.js', hunks: [{ target: 'return x + 1;', replacement: 'return x + 99;' }] },
+          { path: 'missing.js', hunks: [{ target: 'nope', replacement: 'ok' }] },
+        ],
+      }),
+      /aborted/,
+    );
+    const unchanged = await fs.readFile(path.join(tmp, 'sample.js'), 'utf8');
+    assert.match(unchanged, /return x \+ 1;/);
+
+    const editRes = await applyEdits({
+      cwd: tmp,
+      diff: true,
+      edits: [
+        { path: 'sample.js', hunks: [{ target: 'return x + 1;', replacement: 'return x + 42;' }] },
+        { path: 'created.txt', create: 'ok\n' },
+      ],
+      verify: 'node -e "console.log(42)"',
+    });
+    assert.match(editRes, /Applied 2 file\(s\)/);
+    assert.match(editRes, /Verify \(PASS/);
+
+    const checkRes = await runChecks({
+      cwd: tmp,
+      commands: [
+        { name: 'ok1', command: 'node -e "console.log(1)"' },
+        { name: 'ok2', command: 'node -e "console.log(2)"' },
+      ],
+    });
+    assert.match(checkRes, /Checks: 2\/2 passed/);
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('MCP stdio server responds to initialize, tools/list, and tools/call', async () => {
+  const child = spawn('node', [SERVER_PATH], { stdio: ['pipe', 'pipe', 'pipe'] });
+  try {
+    const responses = [];
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('MCP server timeout')), 5000);
+      let buf = '';
+      child.stdout.on('data', chunk => {
+        buf += chunk.toString('utf8');
+        const lines = buf.split(/\r?\n/);
+        buf = lines.pop() || '';
+        for (const l of lines) {
+          if (!l.trim()) continue;
+          responses.push(JSON.parse(l));
+          if (responses.length === 3) {
+            clearTimeout(timer);
+            resolve();
+          }
+        }
+      });
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })}\n`);
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })}\n`);
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'run_checks', arguments: { commands: [{ name: 'echo', command: 'node -e "console.log(123)"' }] } } })}\n`);
+    });
+
+    assert.equal(responses[0].result.serverInfo.name, 'codex-turbo');
+    assert.equal(responses[1].result.tools.length, 5);
+    assert.match(responses[2].result.content[0].text, /Checks: 1\/1 passed/);
+  } finally {
+    child.kill();
+  }
+});

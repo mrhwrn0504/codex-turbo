@@ -1,0 +1,20 @@
+{
+  "name": "codex-turbo",
+  "interface": {
+    "displayName": "Codex Turbo"
+  },
+  "plugins": [
+    {
+      "name": "codex-turbo",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex-turbo"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
