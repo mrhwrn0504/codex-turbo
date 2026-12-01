@@ -21,7 +21,7 @@ if ($localInstaller -and (Test-Path -LiteralPath $localInstaller)) {
   exit $LASTEXITCODE
 }
 
-$repoUrl = if ($env:CODEX_TURBO_REPO) { $env:CODEX_TURBO_REPO } else { 'https://github.com/OWNER/codex-turbo.git' }
+$repoUrl = if ($env:CODEX_TURBO_REPO) { $env:CODEX_TURBO_REPO } else { 'https://github.com/mrhwrn0504/codex-turbo.git' }
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
   throw 'git is required for remote installation.'
 }

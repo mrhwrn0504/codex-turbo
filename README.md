@@ -36,15 +36,15 @@
 ### Option 1: Native Codex Plugin Marketplace (Recommended)
 
 ```bash
-# Replace <OWNER> with your GitHub username or organization
-codex plugin marketplace add https://github.com/<OWNER>/codex-turbo
+# Replace mrhwrn0504 with your GitHub username or organization
+codex plugin marketplace add https://github.com/mrhwrn0504/codex-turbo
 codex plugin add codex-turbo@codex-turbo
 ```
 
 ### Option 2: Local Clone + Installer
 
 ```bash
-git clone https://github.com/<OWNER>/codex-turbo.git
+git clone https://github.com/mrhwrn0504/codex-turbo.git
 cd codex-turbo
 ```
 
@@ -60,7 +60,7 @@ sh ./install.sh
 
 ### Option 3: Ask an Agent to Install
 
-> Install `codex-turbo` from `https://github.com/<OWNER>/codex-turbo` following `docs/INSTALL_AGENT.md`, run `node ./plugins/codex-turbo/scripts/optimizer.mjs status`, and verify `npm test` passes.
+> Install `codex-turbo` from `https://github.com/mrhwrn0504/codex-turbo` following `docs/INSTALL_AGENT.md`, run `node ./plugins/codex-turbo/scripts/optimizer.mjs status`, and verify `npm test` passes.
 
 ---
 

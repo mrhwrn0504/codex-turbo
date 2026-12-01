@@ -20,7 +20,7 @@ if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/plugins/codex-turbo/scripts/install
   exec node "$SCRIPT_DIR/plugins/codex-turbo/scripts/install.mjs" "$CMD" "$@"
 fi
 
-REPO_URL="${CODEX_TURBO_REPO:-https://github.com/OWNER/codex-turbo.git}"
+REPO_URL="${CODEX_TURBO_REPO:-https://github.com/mrhwrn0504/codex-turbo.git}"
 if ! command -v git >/dev/null 2>&1; then
   echo "Error: git is required for remote installation." >&2
   exit 1

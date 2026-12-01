@@ -36,15 +36,15 @@
 ### 方式一：Codex 原生插件市场安装（推荐）
 
 ```bash
-# 将 <OWNER> 替换为你的 GitHub 用户名
-codex plugin marketplace add https://github.com/<OWNER>/codex-turbo
+# 将 mrhwrn0504 替换为你的 GitHub 用户名
+codex plugin marketplace add https://github.com/mrhwrn0504/codex-turbo
 codex plugin add codex-turbo@codex-turbo
 ```
 
 ### 方式二：克隆后用统一脚本安装
 
 ```bash
-git clone https://github.com/<OWNER>/codex-turbo.git
+git clone https://github.com/mrhwrn0504/codex-turbo.git
 cd codex-turbo
 ```
 
@@ -60,7 +60,7 @@ sh ./install.sh
 
 ### 方式三：发给 Agent 自动安装
 
-> 请帮我安装 `codex-turbo`（`https://github.com/<OWNER>/codex-turbo`），先阅读 `docs/INSTALL_AGENT.md` 完成安装，再运行 `npm test` 和 `node ./plugins/codex-turbo/scripts/optimizer.mjs status` 汇报结果。
+> 请帮我安装 `codex-turbo`（`https://github.com/mrhwrn0504/codex-turbo`），先阅读 `docs/INSTALL_AGENT.md` 完成安装，再运行 `npm test` 和 `node ./plugins/codex-turbo/scripts/optimizer.mjs status` 汇报结果。
 
 ---
 
