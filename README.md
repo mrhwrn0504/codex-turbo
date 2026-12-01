@@ -1,5 +1,9 @@
 <div align="center">
-  <img src="plugins/codex-turbo/assets/logo.svg" alt="codex-turbo logo" width="76" height="76" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="plugins/codex-turbo/assets/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="plugins/codex-turbo/assets/logo.svg" />
+    <img src="plugins/codex-turbo/assets/logo.svg" alt="codex-turbo logo" width="76" height="76" />
+  </picture>
   <h1>codex-turbo</h1>
   <p><strong>Token-Quota, Reasoning-Efficiency &amp; Disk/Runtime Optimizer Plugin for OpenAI Codex</strong></p>
   <p>

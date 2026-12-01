@@ -1,5 +1,9 @@
 <div align="center">
-  <img src="plugins/codex-turbo/assets/logo.svg" alt="codex-turbo logo" width="76" height="76" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="plugins/codex-turbo/assets/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="plugins/codex-turbo/assets/logo.svg" />
+    <img src="plugins/codex-turbo/assets/logo.svg" alt="codex-turbo logo" width="76" height="76" />
+  </picture>
   <h1>codex-turbo</h1>
   <p><strong>专为 OpenAI Codex（CLI &amp; 桌面端）打造的零依赖提速、省 Token、思考效率与磁盘/内存优化插件</strong></p>
   <p>

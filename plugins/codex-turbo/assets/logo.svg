@@ -1,4 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="28" fill="#0F172A"/>
-  <path d="M74 20L34 70H62L54 108L94 58H66L74 20Z" fill="#38BDF8" stroke="#E0F2FE" stroke-width="4" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="ct-ring-light" x1="20" y1="20" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="ct-glass-light" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="ct-stroke-light" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="14" width="100" height="100" rx="28" fill="url(#ct-glass-light)" stroke="url(#ct-stroke-light)" stroke-width="2.5"/>
+  <path d="M64 30A34 34 0 1 1 34.55 81" stroke="url(#ct-ring-light)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M70 40L47 67H63L58 88L81 61H65L70 40Z" fill="#0F172A" fill-opacity="0.88" stroke="#0EA5E9" stroke-width="1.5" stroke-linejoin="round"/>
 </svg>
