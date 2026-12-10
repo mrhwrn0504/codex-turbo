@@ -147,6 +147,7 @@ export function execAsync(command, args, { cwd, timeoutMs = 60000, shell = false
       cwd,
       shell,
       windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
     });
 

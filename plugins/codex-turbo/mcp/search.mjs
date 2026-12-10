@@ -118,7 +118,8 @@ async function runTextSearch(cwd, q) {
   args.push('--max-count', String(maxResults));
   args.push('--', String(q.pattern), '.');
 
-  const res = await execAsync(rg, args, { cwd: targetDir, timeoutMs: 15000 });
+  const res = await execAsync(rg, args, { cwd: targetDir, timeoutMs: 30000 });
+  if (res.timedOut) return runTextSearchNode(targetDir, q);
   if (res.code === 1) return '(no matches)';
   if (res.code !== 0 && res.stderr) return `rg error: ${res.stderr.trim()}`;
   const lines = res.stdout.trim().split(/\r?\n/).slice(0, maxResults);

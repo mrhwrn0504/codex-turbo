@@ -39,6 +39,23 @@ function checkBinary(name) {
   return res.stdout.split(/\r?\n/).map(s => s.trim()).find(Boolean) || null;
 }
 
+export function resolveDesktopDataDir() {
+  if (process.platform === 'win32' && process.env.APPDATA) return path.join(process.env.APPDATA, 'Codex');
+  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'Codex');
+  return path.join(os.homedir(), '.config', 'Codex');
+}
+
+async function scanDesktopCacheCandidates(desktopDir) {
+  const names = ['Cache', 'Code Cache', 'GPUCache', 'DawnGraphiteCache', 'DawnWebGPUCache', path.join('Service Worker', 'CacheStorage')];
+  const items = [];
+  for (const rel of names) {
+    const full = path.join(desktopDir, rel);
+    const bytes = await dirSizeBytes(full);
+    if (bytes > 1024 * 1024) items.push({ kind: 'desktop-cache', path: full, bytes });
+  }
+  return items;
+}
+
 /** Find safe cleanup candidates inside CODEX_HOME without touching user source code. */
 export async function scanCleanupCandidates(codexHome, { minSessionMB = 50, minAgeDays = 7 } = {}) {
   const candidates = { buildArtifacts: [], staleCaches: [], largeOldSessions: [] };
@@ -156,6 +173,7 @@ export function patchConfigToml(raw, { reasoningEffort = null, enableMemories = 
       const re = new RegExp(`(\\[plugins\\."${escaped}"\\]\\s*\\nenabled\\s*=\\s*)true`, 'm');
       text = text.replace(re, '$1false');
     }
+    text = text.replace(/^(NODE_REPL_LAZY_TRUSTED_WORKER\s*=\s*)"0"/m, '$1"1"');
   }
 
   return `${text.trimEnd()}\n`;
@@ -182,12 +200,24 @@ async function runStatus(codexHome) {
   };
 }
 
-async function runClean(codexHome, { dryRun = true, archiveSessions = false, archiveDir } = {}) {
+async function runClean(codexHome, { dryRun = true, archiveSessions = false, archiveDir, desktopCache = false } = {}) {
   const candidates = await scanCleanupCandidates(codexHome);
   const actions = [];
   for (const item of [...candidates.buildArtifacts, ...candidates.staleCaches]) {
     if (!dryRun) await fs.rm(item.path, { recursive: true, force: true });
     actions.push({ action: dryRun ? 'would-remove' : 'removed', kind: item.kind, path: item.path, mb: Number((item.bytes / (1024 * 1024)).toFixed(2)) });
+  }
+  if (desktopCache) {
+    const uiCaches = await scanDesktopCacheCandidates(resolveDesktopDataDir());
+    const running = !dryRun && isCodexRunning();
+    for (const item of uiCaches) {
+      if (running) {
+        actions.push({ action: 'skipped-codex-running', kind: item.kind, path: item.path, mb: Number((item.bytes / (1024 * 1024)).toFixed(2)) });
+      } else {
+        if (!dryRun) await fs.rm(item.path, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+        actions.push({ action: dryRun ? 'would-remove' : 'removed', kind: item.kind, path: item.path, mb: Number((item.bytes / (1024 * 1024)).toFixed(2)) });
+      }
+    }
   }
   if (archiveSessions && candidates.largeOldSessions.length > 0) {
     const destRoot = path.resolve(archiveDir || path.join(codexHome, 'archived_sessions'));
@@ -437,6 +467,7 @@ async function main() {
       dryRun: hasFlag('--dry-run') || !hasFlag('--apply'),
       archiveSessions: hasFlag('--archive-sessions'),
       archiveDir: getArg('--archive-dir'),
+      desktopCache: hasFlag('--desktop-cache'),
     });
   } else if (cmd === 'tune') {
     result = await runTune(codexHome, { slimPlugins: hasFlag('--slim-plugins'), dryRun: hasFlag('--dry-run') });

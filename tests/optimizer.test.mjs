@@ -36,6 +36,8 @@ test('patchConfigToml tunes reasoning effort, enables memories, adds profiles, a
     '',
     '[plugins."browser@openai-bundled"]',
     'enabled = true',
+    '',
+    'NODE_REPL_LAZY_TRUSTED_WORKER = "0"',
   ].join('\n');
 
   const out = patchConfigToml(input, { slimPlugins: true });
@@ -45,6 +47,7 @@ test('patchConfigToml tunes reasoning effort, enables memories, adds profiles, a
   assert.match(out, /\[profiles\.fast\]/);
   assert.match(out, /\[plugins\."chrome@openai-bundled"\]\nenabled = false/);
   assert.match(out, /\[plugins\."browser@openai-bundled"\]\nenabled = true/);
+  assert.match(out, /^NODE_REPL_LAZY_TRUSTED_WORKER = "1"$/m);
 });
 
 test('repairCodexState restores corrupt global state JSON, removes bad cua_repl stub, and clears stale locks', async () => {
