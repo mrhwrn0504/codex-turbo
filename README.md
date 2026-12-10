@@ -5,10 +5,11 @@
     <img src="plugins/codex-turbo/assets/logo.svg" alt="codex-turbo logo" width="68" height="68" />
   </picture>
   <h1>codex-turbo</h1>
-  <p><strong>Zero-Dependency Speed, Token/Cache Analytics &amp; Self-Healing Optimizer Plugin for OpenAI Codex</strong></p>
+  <p><strong>Zero-Dependency Lossless Speedup, Local History Recall, Token Analytics &amp; Self-Healing Plugin for OpenAI Codex</strong></p>
   <p>
     <a href="https://github.com/mrhwrn0504/codex-turbo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mrhwrn0504/codex-turbo/ci.yml?style=flat-square&label=CI&labelColor=0F172A" alt="CI" /></a>
-    <img src="https://img.shields.io/badge/version-0.1.0-38BDF8?style=flat-square&labelColor=0F172A" alt="Version" />
+    <img src="https://img.shields.io/badge/version-0.4.0-38BDF8?style=flat-square&labelColor=0F172A" alt="Version 0.4.0" />
+    <img src="https://img.shields.io/badge/MCP%20tools-9%20in%201-0EA5E9?style=flat-square&labelColor=0F172A" alt="9 MCP Tools" />
     <img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Node.js >= 20" />
     <img src="https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A" alt="Zero Dependencies" />
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square&labelColor=0F172A" alt="Platforms" />
@@ -38,16 +39,18 @@
 | **No visibility into tokens & cache** | Offline `usage_stats` parses local rollouts for cumulative tokens, prompt cache hit rate, zero-cache turns, context window %, quota limits & ref API cost |
 | **Bloated `~/.codex` disk usage** | Safely removes tagged Rust `target/` & `node_modules/` in worktrees without touching source code, and archives giant old sessions |
 | **Startup errors forcing reinstalls** | Pre-launch `repair` / `safe-launch` guard snapshots good state, restores corrupt JSON/TOML from backup, and clears stale locks |
+| **Session amnesia & multi-account switching** | `recall_history` searches recent local sessions & spill logs with zero DB overhead; `profile` saves and switches auth/config profiles in 1 command |
 
 ```mermaid
 flowchart LR
-  C["OpenAI Codex (CLI / Desktop)"] --> M["codex_turbo Local MCP (<=8.8KB)"]
-  M --> S["batch_search (ripgrep / Node fallback)"]
-  M --> O["quick_outline / read_slices"]
+  C["OpenAI Codex (CLI / Desktop)"] --> M["codex_turbo 9-in-1 MCP (<=8.8KB)"]
+  M --> P["project_snapshot / diff_summary"]
+  M --> S["batch_search / quick_outline / read_slices"]
   M --> E["apply_edits (atomic + drift recovery + verify)"]
   M --> K["run_checks (concurrent + folded errors)"]
+  M --> H["recall_history (zero-DB session & spill search)"]
   M --> T["usage_stats (tokens / cache / context / cost)"]
-  L["safe-launch / optimizer.mjs"] --> R["Pre-launch Self-Heal · Disk Cleanup · Config Tuning"]
+  L["safe-launch / optimizer.mjs"] --> R["Pre-launch Self-Heal · Disk Cleanup · Profile Switcher"]
 ```
 
 ---

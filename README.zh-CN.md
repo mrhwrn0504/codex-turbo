@@ -5,10 +5,11 @@
     <img src="plugins/codex-turbo/assets/logo.svg" alt="codex-turbo logo" width="68" height="68" />
   </picture>
   <h1>codex-turbo</h1>
-  <p><strong>专为 OpenAI Codex（CLI &amp; 桌面端）打造的零依赖提速、省额度、用量统计与防报错自愈插件</strong></p>
+  <p><strong>让 OpenAI Codex 更快、更省、更稳、不断片——零依赖本地加速、历史检索与防报错全能插件</strong></p>
   <p>
     <a href="https://github.com/mrhwrn0504/codex-turbo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mrhwrn0504/codex-turbo/ci.yml?style=flat-square&label=CI&labelColor=0F172A" alt="CI" /></a>
-    <img src="https://img.shields.io/badge/version-0.1.0-38BDF8?style=flat-square&labelColor=0F172A" alt="Version" />
+    <img src="https://img.shields.io/badge/version-0.4.0-38BDF8?style=flat-square&labelColor=0F172A" alt="Version 0.4.0" />
+    <img src="https://img.shields.io/badge/MCP%20tools-9%20in%201-0EA5E9?style=flat-square&labelColor=0F172A" alt="9 MCP Tools" />
     <img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Node.js >= 20" />
     <img src="https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A" alt="Zero Dependencies" />
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square&labelColor=0F172A" alt="Platforms" />
@@ -40,18 +41,20 @@
 | **看不清 Token、缓存与窗口** | 内置 `usage_stats` 离线统计：直接看累计 Token、缓存命中率、掉缓存轮次、当前上下文窗口百分比、5 小时/周限额与 API 参考费用 |
 | **C 盘越用越满、后台太重** | 自动识别并安全清理 `worktrees/` 里带标记的 Rust `target/` 与 `node_modules/`（绝不删源码），支持无损归档超大旧会话 |
 | **偶尔报错打不开只能重装** | 自带启动前自检与自愈脚本（`safe-launch` / `repair`）：自动备份正常状态，坏掉时自动还原配置、清理死锁文件再启动 |
+| **新会话失忆、多号切换麻烦** | `recall_history` 零数据库秒搜近期历史会话与溢出日志；`profile` 一键备份并切换多套账号配置 |
 
 ### 工作原理一览
 
 ```mermaid
 flowchart LR
-  C["OpenAI Codex (CLI / 桌面端)"] --> M["codex_turbo 本地工具箱 (<=8.8KB)"]
-  M --> S["batch_search (ripgrep / Node 回退)"]
-  M --> O["quick_outline / read_slices"]
+  C["OpenAI Codex (CLI / 桌面端)"] --> M["codex_turbo 九合一工具箱 (<=8.8KB)"]
+  M --> P["project_snapshot / diff_summary"]
+  M --> S["batch_search / quick_outline / read_slices"]
   M --> E["apply_edits (原子回滚 + 漂移找回 + verify)"]
   M --> K["run_checks (并发检查 + 报错折叠)"]
-  M --> T["usage_stats (本地会话 Token / 缓存 / 费用)"]
-  L["safe-launch / optimizer.mjs"] --> R["启动前自愈 · C 盘瘦身 · 配置调优"]
+  M --> H["recall_history (零外挂历史/日志检索)"]
+  M --> T["usage_stats (Token / 缓存 / 上下文 / 费用)"]
+  L["safe-launch / optimizer.mjs"] --> R["启动前自愈 · C 盘瘦身 · 多账号切换"]
 ```
 
 ---
