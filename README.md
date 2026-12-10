@@ -54,12 +54,13 @@ flowchart LR
 
 ## Features
 
-### 1. Eight Composite Local MCP Tools (`codex_turbo`)
+### 1. Nine Composite Local MCP Tools (`codex_turbo`)
 
 | Tool | Purpose | Key Guardrails |
 | :--- | :--- | :--- |
 | **`project_snapshot`** | Return 2-level tree, git branch/dirty state & project scripts in 1 call | Eliminates 2–3 cold-start exploration turns |
 | **`diff_summary`** | Summarize recent commits, working tree status & staged/unstaged diff stats | Fast pre-commit/code review capped at `<= 8.8 KB` |
+| **`recall_history`** | Search recent local session transcripts & spilled tool logs by keyword | Zero external DB, 0 idle RAM, capped at `<= 8.8 KB` |
 | **`batch_search`** | Run 1–20 `text`, `regex`, `glob`, `fuzzy`, or read-only `git` queries concurrently | `ripgrep`-accelerated + pure Node.js fallback |
 | **`quick_outline`** | Map symbol & section line numbers across up to 40 files | Avoids blind full-file context dumps |
 | **`read_slices`** | Read targeted line ranges (`path:start-end`) across files in 1 call | Scoped to `cwd`, capped at `<= 8.8 KB` with local spill cache |
@@ -69,7 +70,7 @@ flowchart LR
 
 ### 2. End-to-End Execution Workflow (`turbo-workflow` + `AGENTS.global.md`)
 - **Finish the whole task in one run**: Keeps driving through implementation, debugging, and verification until done—no half-finished handoffs.
-- **Root-cause pivoting & full reasoning depth**: Inspects real logs on failure and pivots after two failed tries while preserving `high` reasoning depth.
+- **Reproduce-first debugging & high-signal reporting**: Reproduces failures before patching, pivots after two failed tries, preserves `high` reasoning depth, and reports concisely in plain language.
 - **Verify before reporting**: Runs targeted checks after every final edit and reports only observed results concisely.
 - **Align ambiguous requirements (`align-requirements`)**: Asks 2–3 crisp questions only when specs are ambiguous or high-stakes; skips straight to execution when clear.
 

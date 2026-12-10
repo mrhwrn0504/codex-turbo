@@ -13,9 +13,10 @@ Adopt a crisp, finish-to-the-end execution loop:
 2. **Locate first, read accurately**:
    - Use `codex_turbo.batch_search` for `>=2` independent searches or read-only `git` checks in one turn.
    - Use `codex_turbo.quick_outline` on large unfamiliar files, then read the full relevant section cleanly so nothing is missed.
-3. **Root-cause debugging & fast pivoting**:
-   - When something fails, inspect the actual log/output instead of guessing.
+3. **Reproduce-first & root-cause debugging**:
+   - For bug fixes or core changes, reproduce the failure (or add/run a failing check) before patching so the fix is proven.
+   - Inspect the actual log/output instead of guessing; use `codex_turbo.recall_history` to search past fixes or spilled logs when helpful.
    - If one approach fails twice consecutively, stop repeating tweaks and switch strategy.
-4. **Verify & report cleanly**:
+4. **Verify & report with high signal**:
    - Use `codex_turbo.apply_edits` (with `verify`) and `codex_turbo.run_checks` to validate changes.
-   - Report only directly observed results in concise, plain language.
+   - Lead with the conclusion and observed results in concise, plain language—skip filler, repetition, and unnecessary jargon.

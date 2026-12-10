@@ -9,6 +9,7 @@ import { runChecks } from '../plugins/codex-turbo/mcp/checks.mjs';
 import { applyEdits } from '../plugins/codex-turbo/mcp/edits.mjs';
 import { quickOutline, readSlices } from '../plugins/codex-turbo/mcp/outline.mjs';
 import { batchSearch } from '../plugins/codex-turbo/mcp/search.mjs';
+import { recallHistory } from '../plugins/codex-turbo/mcp/memory.mjs';
 import { projectSnapshot, diffSummary } from '../plugins/codex-turbo/mcp/snapshot.mjs';
 import { MAX_INLINE_BYTES, capOutput, dedupeLogLines } from '../plugins/codex-turbo/mcp/utils.mjs';
 
@@ -130,7 +131,7 @@ test('MCP stdio server responds to initialize, tools/list, and tools/call', asyn
     });
 
     assert.equal(responses[0].result.serverInfo.name, 'codex-turbo');
-    assert.equal(responses[1].result.tools.length, 8);
+    assert.equal(responses[1].result.tools.length, 9);
     assert.match(responses[2].result.content[0].text, /Checks: 1\/1 passed/);
   } finally {
     child.kill();
@@ -162,6 +163,16 @@ test('projectSnapshot, dedupeLogLines, and capOutput spill cache work cleanly', 
       const capped = capOutput('A'.repeat(12000), 1000);
       assert.ok(Buffer.byteLength(capped, 'utf8') <= MAX_INLINE_BYTES);
       assert.match(capped, /Full output saved:/);
+
+      await fs.mkdir(path.join(tmp, 'sessions', '2026', '12', '10'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmp, 'sessions', '2026', '12', '10', 'rollout-demo.jsonl'),
+        `${JSON.stringify({ type: 'event_msg', payload: { type: 'user_message', message: 'Fix sqlite lock timeout in worker' } })}\n`,
+        'utf8',
+      );
+      const recalled = await recallHistory({ query: 'sqlite timeout', codexHome: tmp });
+      assert.match(recalled, /Recall History \(1 match/);
+      assert.match(recalled, /Fix sqlite lock timeout/);
     } finally {
       if (prevCodexHome === undefined) delete process.env.CODEX_HOME;
       else process.env.CODEX_HOME = prevCodexHome;

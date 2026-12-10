@@ -2,12 +2,13 @@
 import { createInterface } from 'node:readline';
 import { runChecks } from './checks.mjs';
 import { applyEdits } from './edits.mjs';
+import { recallHistory } from './memory.mjs';
 import { quickOutline, readSlices } from './outline.mjs';
 import { batchSearch } from './search.mjs';
 import { projectSnapshot, diffSummary } from './snapshot.mjs';
 import { usageStats } from './telemetry.mjs';
 
-const SERVER_INFO = { name: 'codex-turbo', version: '0.3.0' };
+const SERVER_INFO = { name: 'codex-turbo', version: '0.4.0' };
 const PROTOCOL_VERSION = '2024-11-05';
 
 const TOOLS = [
@@ -191,6 +192,21 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: 'recall_history',
+    description: 'Search recent local Codex session transcripts and spilled tool logs by keyword with zero external database (<=8.8KB).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Search keyword(s) to recall past decisions, fixes, or spilled log lines.' },
+        days: { type: 'integer', minimum: 1, maximum: 90, default: 14 },
+        includeSpills: { type: 'boolean', default: true },
+        maxResults: { type: 'integer', minimum: 1, maximum: 25, default: 10 },
+        maxChars: { type: 'integer', minimum: 500, maximum: 8800 },
+      },
+      required: ['query'],
+    },
+  },
 ];
 
 const HANDLERS = {
@@ -202,6 +218,7 @@ const HANDLERS = {
   usage_stats: usageStats,
   project_snapshot: projectSnapshot,
   diff_summary: diffSummary,
+  recall_history: recallHistory,
 };
 
 function send(msg) {

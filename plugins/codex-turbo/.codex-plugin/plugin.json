@@ -1,6 +1,6 @@
 {
   "name": "codex-turbo",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Cut Codex reasoning waste, token usage, disk bloat, and runtime memory with batched local MCP tools, symbol outlines, engineering discipline skills, and a cross-platform runtime optimizer.",
   "author": {
     "name": "mrhwrn0504",
@@ -23,7 +23,7 @@
   "interface": {
     "displayName": "Codex Turbo",
     "shortDescription": "Lossless speedup, token & cache analytics, and C-drive/startup self-healing for Codex",
-    "longDescription": "Zero-dependency local toolkit for OpenAI Codex (CLI & Desktop). Preserves full reasoning depth while cutting wasted round-trips and upload bloat via 8 batched MCP tools (project_snapshot, diff_summary, batch_search, quick_outline, read_slices, apply_edits, run_checks, usage_stats <=8.8KB), offline token/cache/context-window/API-cost analytics, safe worktree build-cache cleanup, multi-account profile switching, and a pre-launch self-healing repair guard.",
+    "longDescription": "Zero-dependency local toolkit for OpenAI Codex (CLI & Desktop). Preserves full reasoning depth while cutting wasted round-trips and upload bloat via 9 batched MCP tools (project_snapshot, diff_summary, recall_history, batch_search, quick_outline, read_slices, apply_edits, run_checks, usage_stats <=8.8KB), offline token/cache/context-window/API-cost analytics, safe worktree build-cache cleanup, multi-account profile switching, and a pre-launch self-healing repair guard.",
     "developerName": "mrhwrn0504",
     "category": "Developer Tools",
     "capabilities": [

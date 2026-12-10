@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.0 (2026-12-10)
+
+- **Zero-DB Local History & Spill Search (`recall_history`)**: Inspired by `episodic-memory` and `context-mode`, added a 0-dependency streaming search tool across recent `~/.codex/sessions/*.jsonl(.zst)` transcripts and `~/.codex/cache/codex-turbo/spills/*.log` (`<= 8.8 KB`, zero background DB/RAM overhead).
+- **Reproduce-First Debugging & High-Signal Reporting**: Distilled `superpowers`'s reproduce-before-patching discipline and `caveman`'s token-saving high-signal reporting (without robotic phrasing) into `turbo-workflow` and `AGENTS.global.md`.
+
 ## v0.3.0 (2026-12-10)
 
 - **Code Review & Diff Summary (`diff_summary`)**: Added 1-call git diff summary tool (recent commits, working tree status, staged/unstaged diff stats capped at `<= 8.8 KB`) for fast pre-commit and PR reviews.
