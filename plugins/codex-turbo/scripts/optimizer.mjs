@@ -366,6 +366,60 @@ function launchCodexDesktop() {
   return true;
 }
 
+const PROFILE_NAME_RE = /^[a-zA-Z0-9_-]{1,32}$/;
+
+/** Save, list, or switch isolated Codex account/config profiles under ~/.codex/profiles/. */
+export async function manageProfile(codexHome, action = 'list', name = '') {
+  const profilesDir = path.join(codexHome, 'profiles');
+  if (action === 'list') {
+    let entries = [];
+    try {
+      entries = (await fs.readdir(profilesDir, { withFileTypes: true }))
+        .filter(e => e.isDirectory())
+        .map(e => e.name);
+    } catch {}
+    return { profilesDir, profiles: entries };
+  }
+  if (!PROFILE_NAME_RE.test(name)) {
+    throw new Error('Invalid profile name (use 1..32 chars: a-z, A-Z, 0-9, -, _).');
+  }
+  const targetDir = path.join(profilesDir, name);
+  const managedFiles = ['auth.json', 'config.toml'];
+
+  if (action === 'save') {
+    await fs.mkdir(targetDir, { recursive: true });
+    const saved = [];
+    for (const f of managedFiles) {
+      const src = path.join(codexHome, f);
+      if (await fs.access(src).then(() => true, () => false)) {
+        await fs.copyFile(src, path.join(targetDir, f));
+        saved.push(f);
+      }
+    }
+    return { action: 'saved', profile: name, files: saved, path: targetDir };
+  }
+
+  if (action === 'use') {
+    const exists = await fs.access(targetDir).then(() => true, () => false);
+    if (!exists) throw new Error(`Profile not found: ${name}`);
+    const switched = [];
+    for (const f of managedFiles) {
+      const src = path.join(targetDir, f);
+      const dest = path.join(codexHome, f);
+      if (await fs.access(src).then(() => true, () => false)) {
+        if (await fs.access(dest).then(() => true, () => false)) {
+          await fs.copyFile(dest, `${dest}.pre-switch.bak`);
+        }
+        await fs.copyFile(src, dest);
+        switched.push(f);
+      }
+    }
+    return { action: 'switched', profile: name, files: switched };
+  }
+
+  throw new Error('Unknown profile action (expected: list | save | use).');
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const cmd = args[0] && !args[0].startsWith('-') ? args[0] : 'status';
@@ -400,8 +454,10 @@ async function main() {
     if (hasFlag('--launch') && !hasFlag('--dry-run')) {
       result.launched = launchCodexDesktop();
     }
+  } else if (cmd === 'profile') {
+    result = await manageProfile(codexHome, args[1] || 'list', args[2] || '');
   } else {
-    console.error('Usage: node optimizer.mjs <status|usage|repair|clean|tune|install-agents> [--launch] [--days 7] [--recent 15] [--currency USD|CNY] [--apply] [--dry-run] [--slim-plugins] [--archive-sessions] [--archive-dir DIR] [--force] [--codex-home DIR]');
+    console.error('Usage: node optimizer.mjs <status|usage|repair|profile|clean|tune|install-agents> ...');
     process.exit(1);
   }
   console.log(JSON.stringify(result, null, 2));

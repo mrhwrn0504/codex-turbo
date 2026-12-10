@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0 (2026-12-10)
+
+- **Code Review & Diff Summary (`diff_summary`)**: Added 1-call git diff summary tool (recent commits, working tree status, staged/unstaged diff stats capped at `<= 8.8 KB`) for fast pre-commit and PR reviews.
+- **Multi-Account / Config Profile Switcher (`optimizer.mjs profile`)**: Added `list | save | use` commands to back up and switch `~/.codex` `auth.json` and `config.toml` profiles safely.
+- **Requirement Alignment Skill (`align-requirements`)**: Added lightweight pre-implementation alignment skill (asks 2–3 crisp questions only when requirements are genuinely ambiguous; skips clear tasks).
+
 ## v0.2.0 (2026-12-10)
 
 - **Workspace Snapshot Tool (`project_snapshot`)**: Added 1-call workspace snapshot (2-level directory tree, git branch/dirty state, and `package.json`/manifest scripts) to eliminate cold-start exploration turns.

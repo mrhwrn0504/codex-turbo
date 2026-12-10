@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { patchConfigToml, repairCodexState, scanCleanupCandidates } from '../plugins/codex-turbo/scripts/optimizer.mjs';
+import { manageProfile, patchConfigToml, repairCodexState, scanCleanupCandidates } from '../plugins/codex-turbo/scripts/optimizer.mjs';
 
 test('scanCleanupCandidates detects only tagged Cargo targets and stale caches, preserving source', async () => {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-turbo-opt-'));
@@ -70,6 +70,30 @@ test('repairCodexState restores corrupt global state JSON, removes bad cua_repl 
     assert.equal(await fs.access(path.join(tmp, 'thread-writer-locks', '.coordination.lock')).then(() => true, () => false), true);
     assert.equal(await fs.access(path.join(tmp, 'thread-writer-locks', 'stale-thread.lock')).then(() => true, () => false), false);
     assert.ok(res.actions.some(a => a.status === 'restored-from-backup'));
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('manageProfile saves, lists, and switches auth/config profiles cleanly', async () => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-turbo-prof-'));
+  try {
+    await fs.writeFile(path.join(tmp, 'auth.json'), '{"token":"work"}', 'utf8');
+    await fs.writeFile(path.join(tmp, 'config.toml'), 'model = "gpt-work"\n', 'utf8');
+    const savedWork = await manageProfile(tmp, 'save', 'work');
+    assert.equal(savedWork.action, 'saved');
+
+    await fs.writeFile(path.join(tmp, 'auth.json'), '{"token":"personal"}', 'utf8');
+    await fs.writeFile(path.join(tmp, 'config.toml'), 'model = "gpt-personal"\n', 'utf8');
+    await manageProfile(tmp, 'save', 'personal');
+
+    const listed = await manageProfile(tmp, 'list');
+    assert.deepEqual(listed.profiles.sort(), ['personal', 'work']);
+
+    const switched = await manageProfile(tmp, 'use', 'work');
+    assert.equal(switched.action, 'switched');
+    assert.equal(await fs.readFile(path.join(tmp, 'auth.json'), 'utf8'), '{"token":"work"}');
+    assert.equal(await fs.readFile(path.join(tmp, 'config.toml'), 'utf8'), 'model = "gpt-work"\n');
   } finally {
     await fs.rm(tmp, { recursive: true, force: true });
   }

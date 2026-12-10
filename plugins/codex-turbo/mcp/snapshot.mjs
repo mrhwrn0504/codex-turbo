@@ -73,3 +73,33 @@ export async function projectSnapshot({ cwd = process.cwd(), maxChars = 3500 } =
   parts.push(`Tree:\n${tree.join('\n')}`);
   return capOutput(parts.join('\n\n'), maxChars);
 }
+
+/** Summarize git diff stats, changed files, and quick risk checks for code review. */
+export async function diffSummary({ cwd = process.cwd(), base = '', maxChars = 6000 } = {}) {
+  const baseCwd = path.resolve(cwd);
+  const diffArgs = base ? ['diff', '--stat', base] : ['diff', '--stat'];
+  const [statusRes, unstagedStat, stagedStat, recentLog] = await Promise.all([
+    execAsync('git', ['status', '--short'], { cwd: baseCwd, timeoutMs: 5000 }),
+    execAsync('git', diffArgs, { cwd: baseCwd, timeoutMs: 5000 }),
+    execAsync('git', ['diff', '--cached', '--stat'], { cwd: baseCwd, timeoutMs: 5000 }),
+    execAsync('git', ['log', '-n', '3', '--oneline'], { cwd: baseCwd, timeoutMs: 5000 }),
+  ]);
+
+  if (statusRes.code !== 0) {
+    return `Not a git repository or git unavailable: ${(statusRes.stderr || '').trim()}`;
+  }
+
+  const lines = [`Diff Summary (${baseCwd})`];
+  if (recentLog.code === 0 && recentLog.stdout.trim()) {
+    lines.push(`Recent Commits:\n${recentLog.stdout.trim()}`);
+  }
+  const st = statusRes.stdout.trim();
+  lines.push(`Working Tree:\n${st || '(clean)'}`);
+  if (stagedStat.code === 0 && stagedStat.stdout.trim()) {
+    lines.push(`Staged Diff Stat:\n${stagedStat.stdout.trim()}`);
+  }
+  if (unstagedStat.code === 0 && unstagedStat.stdout.trim()) {
+    lines.push(`Unstaged Diff Stat:\n${unstagedStat.stdout.trim()}`);
+  }
+  return capOutput(lines.join('\n\n'), maxChars);
+}

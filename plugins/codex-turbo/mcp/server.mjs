@@ -4,10 +4,10 @@ import { runChecks } from './checks.mjs';
 import { applyEdits } from './edits.mjs';
 import { quickOutline, readSlices } from './outline.mjs';
 import { batchSearch } from './search.mjs';
-import { projectSnapshot } from './snapshot.mjs';
+import { projectSnapshot, diffSummary } from './snapshot.mjs';
 import { usageStats } from './telemetry.mjs';
 
-const SERVER_INFO = { name: 'codex-turbo', version: '0.2.0' };
+const SERVER_INFO = { name: 'codex-turbo', version: '0.3.0' };
 const PROTOCOL_VERSION = '2024-11-05';
 
 const TOOLS = [
@@ -179,6 +179,18 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: 'diff_summary',
+    description: 'Summarize git working-tree status, staged/unstaged diff stats, and recent commits in one call for fast code review.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cwd: { type: 'string', description: 'Absolute workspace directory.' },
+        base: { type: 'string', description: 'Optional git base ref/branch to compare against.' },
+        maxChars: { type: 'integer', minimum: 500, maximum: 8800 },
+      },
+    },
+  },
 ];
 
 const HANDLERS = {
@@ -189,6 +201,7 @@ const HANDLERS = {
   run_checks: runChecks,
   usage_stats: usageStats,
   project_snapshot: projectSnapshot,
+  diff_summary: diffSummary,
 };
 
 function send(msg) {

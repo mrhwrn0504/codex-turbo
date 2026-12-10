@@ -9,7 +9,7 @@ import { runChecks } from '../plugins/codex-turbo/mcp/checks.mjs';
 import { applyEdits } from '../plugins/codex-turbo/mcp/edits.mjs';
 import { quickOutline, readSlices } from '../plugins/codex-turbo/mcp/outline.mjs';
 import { batchSearch } from '../plugins/codex-turbo/mcp/search.mjs';
-import { projectSnapshot } from '../plugins/codex-turbo/mcp/snapshot.mjs';
+import { projectSnapshot, diffSummary } from '../plugins/codex-turbo/mcp/snapshot.mjs';
 import { MAX_INLINE_BYTES, capOutput, dedupeLogLines } from '../plugins/codex-turbo/mcp/utils.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -130,7 +130,7 @@ test('MCP stdio server responds to initialize, tools/list, and tools/call', asyn
     });
 
     assert.equal(responses[0].result.serverInfo.name, 'codex-turbo');
-    assert.equal(responses[1].result.tools.length, 7);
+    assert.equal(responses[1].result.tools.length, 8);
     assert.match(responses[2].result.content[0].text, /Checks: 1\/1 passed/);
   } finally {
     child.kill();
@@ -147,6 +147,11 @@ test('projectSnapshot, dedupeLogLines, and capOutput spill cache work cleanly', 
     const snap = await projectSnapshot({ cwd: tmp });
     assert.match(snap, /package\.json scripts:/);
     assert.match(snap, /src\//);
+
+    const diffRes = await diffSummary({ cwd: process.cwd() });
+    assert.match(diffRes, /Diff Summary \(/);
+    assert.match(diffRes, /Recent Commits:|Working Tree:/);
+    assert.ok(Buffer.byteLength(diffRes, 'utf8') <= MAX_INLINE_BYTES);
 
     const deduped = dedupeLogLines('warn: same\nwarn: same\nwarn: same\nerr: unique');
     assert.equal(deduped, 'warn: same (x3)\nerr: unique');
