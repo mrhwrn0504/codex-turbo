@@ -22,7 +22,7 @@ test('scanCleanupCandidates detects only tagged Cargo targets and stale caches, 
     assert.equal(res.staleCaches.length, 1);
     assert.equal(res.staleCaches[0].kind, 'tmp-state');
   } finally {
-    await fs.rm(tmp, { recursive: true, force: true });
+    await fs.rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -71,7 +71,7 @@ test('repairCodexState restores corrupt global state JSON, removes bad cua_repl 
     assert.equal(await fs.access(path.join(tmp, 'thread-writer-locks', 'stale-thread.lock')).then(() => true, () => false), false);
     assert.ok(res.actions.some(a => a.status === 'restored-from-backup'));
   } finally {
-    await fs.rm(tmp, { recursive: true, force: true });
+    await fs.rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -95,6 +95,6 @@ test('manageProfile saves, lists, and switches auth/config profiles cleanly', as
     assert.equal(await fs.readFile(path.join(tmp, 'auth.json'), 'utf8'), '{"token":"work"}');
     assert.equal(await fs.readFile(path.join(tmp, 'config.toml'), 'utf8'), 'model = "gpt-work"\n');
   } finally {
-    await fs.rm(tmp, { recursive: true, force: true });
+    await fs.rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });

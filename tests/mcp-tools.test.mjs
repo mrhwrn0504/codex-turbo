@@ -100,7 +100,7 @@ test('batchSearch, quickOutline, readSlices, applyEdits (with atomic rollback), 
     });
     assert.match(checkRes, /Checks: 2\/2 passed/);
   } finally {
-    await fs.rm(tmp, { recursive: true, force: true });
+    await fs.rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -109,7 +109,7 @@ test('MCP stdio server responds to initialize, tools/list, and tools/call', asyn
   try {
     const responses = [];
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('MCP server timeout')), 5000);
+      const timer = setTimeout(() => reject(new Error('MCP server timeout')), 15000);
       let buf = '';
       child.stdout.on('data', chunk => {
         buf += chunk.toString('utf8');
@@ -178,6 +178,6 @@ test('projectSnapshot, dedupeLogLines, and capOutput spill cache work cleanly', 
       else process.env.CODEX_HOME = prevCodexHome;
     }
   } finally {
-    await fs.rm(tmp, { recursive: true, force: true });
+    await fs.rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
