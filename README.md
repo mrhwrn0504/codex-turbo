@@ -54,15 +54,16 @@ flowchart LR
 
 ## Features
 
-### 1. Six Composite Local MCP Tools (`codex_turbo`)
+### 1. Seven Composite Local MCP Tools (`codex_turbo`)
 
 | Tool | Purpose | Key Guardrails |
 | :--- | :--- | :--- |
+| **`project_snapshot`** | Return 2-level tree, git branch/dirty state & project scripts in 1 call | Eliminates 2–3 cold-start exploration turns |
 | **`batch_search`** | Run 1–20 `text`, `regex`, `glob`, `fuzzy`, or read-only `git` queries concurrently | `ripgrep`-accelerated + pure Node.js fallback |
 | **`quick_outline`** | Map symbol & section line numbers across up to 40 files | Avoids blind full-file context dumps |
-| **`read_slices`** | Read targeted line ranges (`path:start-end`) across files in 1 call | Scoped to `cwd`, capped at `<= 8.8 KB` UTF-8 |
+| **`read_slices`** | Read targeted line ranges (`path:start-end`) across files in 1 call | Scoped to `cwd`, capped at `<= 8.8 KB` with local spill cache |
 | **`apply_edits`** | Atomic multi-file / multi-hunk edits (`create` or `hunks`) + inline `verify` | Atomic rollback, bounded-line drift auto-recovery & nearest-line hints |
-| **`run_checks`** | Run up to 12 commands concurrently | Folds passing noise; preserves head/tail of failures |
+| **`run_checks`** | Run up to 12 commands concurrently | Deduplicates repeated log lines (`xN`) & folds noise |
 | **`usage_stats`** | Parse local rollout logs for tokens, cache hit rate, context %, quota & ref API cost | 100% offline, supports `USD` / `CNY` |
 
 ### 2. End-to-End Execution Workflow (`turbo-workflow` + `AGENTS.global.md`)

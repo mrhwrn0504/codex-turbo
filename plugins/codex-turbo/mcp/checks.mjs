@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { capOutput, foldHeadTail, resolveScopedPath, runShellCommand } from './utils.mjs';
+import { capOutput, dedupeLogLines, foldHeadTail, resolveScopedPath, runShellCommand } from './utils.mjs';
 
 /** Run up to 12 independent shell commands concurrently with compact output. */
 export async function runChecks({
@@ -40,7 +40,7 @@ export async function runChecks({
     const combined = `${r.stdout || ''}\n${r.stderr || ''}`.trim();
     if (r.code !== 0 || outputMode === 'full') {
       out.push(`$ ${r.command}`);
-      if (combined) out.push(foldHeadTail(combined, r.code === 0 ? 30 : 45, 2200));
+      if (combined) out.push(foldHeadTail(dedupeLogLines(combined), r.code === 0 ? 30 : 45, 2200));
     }
   }
   return capOutput(out.join('\n'), maxChars);

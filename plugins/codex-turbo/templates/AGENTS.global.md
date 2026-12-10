@@ -11,6 +11,6 @@
 - **Verify before claiming done**: Always run the relevant test, build, or check after your final edit. Report only directly observed files, outputs, and test results—never guess or extrapolate.
 
 ## 3. Lossless Batching (`codex_turbo` MCP) & Hygiene
-- Use `codex_turbo.batch_search` (`>=2` searches/git queries), `apply_edits` (atomic multi-file edits + `verify`), and `run_checks` (`>=2` concurrent checks) when they save round-trips without losing detail.
+- Use `codex_turbo.project_snapshot` once when entering an unfamiliar repo to inspect structure, git status, and scripts in 1 call; use `batch_search` (`>=2` searches/git queries), `apply_edits` (atomic multi-file edits + `verify`), and `run_checks` (`>=2` concurrent checks).
 - Skip scanning generated directories (`target/`, `node_modules/`, `dist/`, `.git/`) unless explicitly needed.
 - Communicate concisely in plain, direct language—lead with the result and skip fluff.

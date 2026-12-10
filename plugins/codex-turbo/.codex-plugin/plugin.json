@@ -1,6 +1,6 @@
 {
   "name": "codex-turbo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Cut Codex reasoning waste, token usage, disk bloat, and runtime memory with batched local MCP tools, symbol outlines, engineering discipline skills, and a cross-platform runtime optimizer.",
   "author": {
     "name": "mrhwrn0504",

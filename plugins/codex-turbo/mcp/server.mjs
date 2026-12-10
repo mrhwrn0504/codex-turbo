@@ -4,9 +4,10 @@ import { runChecks } from './checks.mjs';
 import { applyEdits } from './edits.mjs';
 import { quickOutline, readSlices } from './outline.mjs';
 import { batchSearch } from './search.mjs';
+import { projectSnapshot } from './snapshot.mjs';
 import { usageStats } from './telemetry.mjs';
 
-const SERVER_INFO = { name: 'codex-turbo', version: '0.1.0' };
+const SERVER_INFO = { name: 'codex-turbo', version: '0.2.0' };
 const PROTOCOL_VERSION = '2024-11-05';
 
 const TOOLS = [
@@ -167,6 +168,17 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: 'project_snapshot',
+    description: 'Return a compact 2-level directory tree, git branch/status, and detected project scripts in one call to avoid cold-start exploration.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cwd: { type: 'string', description: 'Absolute workspace directory.' },
+        maxChars: { type: 'integer', minimum: 500, maximum: 8800 },
+      },
+    },
+  },
 ];
 
 const HANDLERS = {
@@ -176,6 +188,7 @@ const HANDLERS = {
   apply_edits: applyEdits,
   run_checks: runChecks,
   usage_stats: usageStats,
+  project_snapshot: projectSnapshot,
 };
 
 function send(msg) {

@@ -9,7 +9,8 @@ import { runChecks } from '../plugins/codex-turbo/mcp/checks.mjs';
 import { applyEdits } from '../plugins/codex-turbo/mcp/edits.mjs';
 import { quickOutline, readSlices } from '../plugins/codex-turbo/mcp/outline.mjs';
 import { batchSearch } from '../plugins/codex-turbo/mcp/search.mjs';
-import { MAX_INLINE_BYTES } from '../plugins/codex-turbo/mcp/utils.mjs';
+import { projectSnapshot } from '../plugins/codex-turbo/mcp/snapshot.mjs';
+import { MAX_INLINE_BYTES, capOutput, dedupeLogLines } from '../plugins/codex-turbo/mcp/utils.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_PATH = path.resolve(__dirname, '../plugins/codex-turbo/mcp/server.mjs');
@@ -129,9 +130,38 @@ test('MCP stdio server responds to initialize, tools/list, and tools/call', asyn
     });
 
     assert.equal(responses[0].result.serverInfo.name, 'codex-turbo');
-    assert.equal(responses[1].result.tools.length, 6);
+    assert.equal(responses[1].result.tools.length, 7);
     assert.match(responses[2].result.content[0].text, /Checks: 1\/1 passed/);
   } finally {
     child.kill();
+  }
+});
+
+test('projectSnapshot, dedupeLogLines, and capOutput spill cache work cleanly', async () => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-turbo-snap-'));
+  try {
+    await fs.writeFile(path.join(tmp, 'package.json'), JSON.stringify({ name: 'demo', scripts: { test: 'node --test' } }), 'utf8');
+    await fs.mkdir(path.join(tmp, 'src'), { recursive: true });
+    await fs.writeFile(path.join(tmp, 'src', 'index.js'), 'export const x = 1;\n', 'utf8');
+
+    const snap = await projectSnapshot({ cwd: tmp });
+    assert.match(snap, /package\.json scripts:/);
+    assert.match(snap, /src\//);
+
+    const deduped = dedupeLogLines('warn: same\nwarn: same\nwarn: same\nerr: unique');
+    assert.equal(deduped, 'warn: same (x3)\nerr: unique');
+
+    const prevCodexHome = process.env.CODEX_HOME;
+    process.env.CODEX_HOME = tmp;
+    try {
+      const capped = capOutput('A'.repeat(12000), 1000);
+      assert.ok(Buffer.byteLength(capped, 'utf8') <= MAX_INLINE_BYTES);
+      assert.match(capped, /Full output saved:/);
+    } finally {
+      if (prevCodexHome === undefined) delete process.env.CODEX_HOME;
+      else process.env.CODEX_HOME = prevCodexHome;
+    }
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
   }
 });

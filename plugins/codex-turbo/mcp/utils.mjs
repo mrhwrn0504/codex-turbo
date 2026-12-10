@@ -1,5 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 export const MAX_INLINE_BYTES = 8800;
@@ -52,19 +54,66 @@ export function resolveScopedPath(cwd, targetPath, { allowOutside = process.env.
   return resolved;
 }
 
-/** Cap text strictly by UTF-8 byte length and character limit. */
+function writeSpillFile(fullText) {
+  try {
+    const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+    const spillDir = path.join(codexHome, 'cache', 'codex-turbo', 'spills');
+    fsSync.mkdirSync(spillDir, { recursive: true });
+    const name = `spill-${Date.now()}-${process.pid}.log`;
+    const fullPath = path.join(spillDir, name);
+    fsSync.writeFileSync(fullPath, fullText, 'utf8');
+    const existing = fsSync.readdirSync(spillDir)
+      .filter(f => f.startsWith('spill-') && f.endsWith('.log'))
+      .sort();
+    for (const old of existing.slice(0, Math.max(0, existing.length - 20))) {
+      try { fsSync.unlinkSync(path.join(spillDir, old)); } catch {}
+    }
+    return fullPath;
+  } catch {
+    return null;
+  }
+}
+
+/** Cap text strictly by UTF-8 byte length and save full output to spill cache when truncated. */
 export function capOutput(text, maxChars = DEFAULT_MAX_CHARS) {
   const safeChars = Math.max(400, Math.min(Number(maxChars) || DEFAULT_MAX_CHARS, MAX_INLINE_BYTES));
-  let out = String(text ?? '');
-  if (out.length > safeChars) {
-    out = `${out.slice(0, safeChars - 48)}\n... [truncated to ${safeChars} chars]`;
+  const raw = String(text ?? '');
+  const overChars = raw.length > safeChars;
+  const overBytes = Buffer.byteLength(raw, 'utf8') > MAX_INLINE_BYTES;
+  if (!overChars && !overBytes) return raw;
+
+  const spillPath = writeSpillFile(raw);
+  const footer = spillPath
+    ? `\n... [truncated; Full output saved: ${spillPath}]`
+    : '\n... [truncated to <=8.8KB UTF-8]';
+  const budgetBytes = MAX_INLINE_BYTES - Buffer.byteLength(footer, 'utf8');
+
+  let body = raw.slice(0, Math.max(100, safeChars - footer.length));
+  while (Buffer.byteLength(body, 'utf8') > budgetBytes) {
+    const ratio = budgetBytes / Buffer.byteLength(body, 'utf8');
+    body = body.slice(0, Math.max(80, Math.floor(body.length * ratio * 0.92)));
   }
-  while (Buffer.byteLength(out, 'utf8') > MAX_INLINE_BYTES) {
-    const ratio = MAX_INLINE_BYTES / Buffer.byteLength(out, 'utf8');
-    const nextLen = Math.max(100, Math.floor(out.length * ratio * 0.92));
-    out = `${out.slice(0, nextLen)}\n... [truncated to <=8.8KB UTF-8]`;
+  return `${body}${footer}`;
+}
+
+/** Collapse consecutive or repeated identical log lines into `<line> (xN)` before folding. */
+export function dedupeLogLines(text) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  const counts = new Map();
+  const order = [];
+  for (const line of lines) {
+    const key = line.trim();
+    if (!key) continue;
+    if (!counts.has(key)) {
+      counts.set(key, { sample: line, count: 0 });
+      order.push(key);
+    }
+    counts.get(key).count++;
   }
-  return out;
+  return order.map(k => {
+    const entry = counts.get(k);
+    return entry.count > 1 ? `${entry.sample} (x${entry.count})` : entry.sample;
+  }).join('\n');
 }
 
 /** Fold long command output preserving head and tail lines. */

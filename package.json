@@ -1,6 +1,6 @@
 {
   "name": "codex-turbo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-dependency performance, token-quota, reasoning-efficiency, and runtime/disk optimizer plugin for OpenAI Codex (CLI & Desktop).",
   "homepage": "https://github.com/mrhwrn0504/codex-turbo#readme",
   "repository": {
