@@ -13,7 +13,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/mcp-tools.test.mjs tests/optimizer.test.mjs tests/telemetry.test.mjs"
   },
   "bin": {
     "codex-turbo": "./plugins/codex-turbo/scripts/install.mjs",
