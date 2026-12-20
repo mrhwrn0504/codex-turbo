@@ -8,7 +8,7 @@
   <p><strong>Zero-Dependency Lossless Speedup, Local History Recall, Token Analytics &amp; Self-Healing Plugin for OpenAI Codex</strong></p>
   <p>
     <a href="https://github.com/mrhwrn0504/codex-turbo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mrhwrn0504/codex-turbo/ci.yml?style=flat-square&label=CI&labelColor=0F172A" alt="CI" /></a>
-    <img src="https://img.shields.io/badge/version-0.4.0-38BDF8?style=flat-square&labelColor=0F172A" alt="Version 0.4.0" />
+    <img src="https://img.shields.io/badge/version-0.4.1-38BDF8?style=flat-square&labelColor=0F172A" alt="Version 0.4.1" />
     <img src="https://img.shields.io/badge/MCP%20tools-9%20in%201-0EA5E9?style=flat-square&labelColor=0F172A" alt="9 MCP Tools" />
     <img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Node.js >= 20" />
     <img src="https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A" alt="Zero Dependencies" />

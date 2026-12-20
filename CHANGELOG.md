@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.1 (2026-12-20)
+
+- Stream plain session logs and report source lines. Limit recent files with maxSessions.
+- Prioritize failures, retain command tails and respect UTF-8 preview budgets. Set successPreview to false for quiet compact checks.
+- Refine workflow prompts and add MCP regression coverage.
+
 ## v0.4.0 (2026-12-10)
 
 - **Zero-DB Local History & Spill Search (`recall_history`)**: Inspired by `episodic-memory` and `context-mode`, added a 0-dependency streaming search tool across recent `~/.codex/sessions/*.jsonl(.zst)` transcripts and `~/.codex/cache/codex-turbo/spills/*.log` (`<= 8.8 KB`, zero background DB/RAM overhead).

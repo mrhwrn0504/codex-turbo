@@ -8,7 +8,7 @@ import { batchSearch } from './search.mjs';
 import { projectSnapshot, diffSummary } from './snapshot.mjs';
 import { usageStats } from './telemetry.mjs';
 
-const SERVER_INFO = { name: 'codex-turbo', version: '0.4.0' };
+const SERVER_INFO = { name: 'codex-turbo', version: '0.4.1' };
 const PROTOCOL_VERSION = '2024-11-05';
 
 const TOOLS = [
@@ -151,7 +151,8 @@ const TOOLS = [
         },
         concurrency: { type: 'integer', minimum: 1, maximum: 8 },
         timeoutSec: { type: 'integer' },
-        outputMode: { type: 'string', enum: ['compact', 'full'] },
+        successPreview: { type: 'boolean', default: true, description: 'Set false to hide successful compact output.' },
+        outputMode: { type: 'string', enum: ['compact', 'full'], description: 'Compact puts failures first. Both modes fold long logs.' },
         maxChars: { type: 'integer', minimum: 500, maximum: 8800 },
       },
       required: ['commands'],
@@ -200,6 +201,7 @@ const TOOLS = [
       properties: {
         query: { type: 'string', description: 'Search keyword(s) to recall past decisions, fixes, or spilled log lines.' },
         days: { type: 'integer', minimum: 1, maximum: 90, default: 14 },
+        maxSessions: { type: 'integer', minimum: 1, maximum: 60, default: 60, description: 'Most recent session files to scan. Start with 5 for recent context.' },
         includeSpills: { type: 'boolean', default: true },
         maxResults: { type: 'integer', minimum: 1, maximum: 25, default: 10 },
         maxChars: { type: 'integer', minimum: 500, maximum: 8800 },

@@ -1,6 +1,6 @@
 ---
 name: align-requirements
-description: Clarify ambiguous or high-stakes requests with 2-3 crisp questions before coding to prevent rework and wasted tokens. Skip when the user's request is already specific.
+description: Ask only for unresolved choices that materially affect the result. Inspect local evidence first and continue independent work. Skip when the user's request is already specific.
 ---
 
 # Requirement Alignment Gate

@@ -30,6 +30,29 @@ async function listRecentFiles(dir, cutoffMs, matcher, limit = 60) {
   return found.slice(0, limit);
 }
 
+import { createReadStream } from 'node:fs';
+
+async function* sessionLines(filePath) {
+  if (filePath.endsWith('.zst')) {
+    try { yield* await readTextLines(filePath); } catch {}
+    return;
+  }
+  const stream = createReadStream(filePath, { encoding: 'utf8', highWaterMark: 256 * 1024 });
+  let tail = '';
+  try {
+    for await (const chunk of stream) {
+      const lines = (tail + chunk).split(/\r?\n/);
+      tail = lines.pop();
+      for (const line of lines) yield line;
+    }
+    if (tail) yield tail;
+  } catch {
+    // A session can disappear during a search.
+  } finally {
+    stream.destroy();
+  }
+}
+
 async function readTextLines(filePath) {
   if (filePath.endsWith('.zst')) {
     if (typeof zlib.zstdDecompressSync !== 'function') return [];
@@ -78,6 +101,7 @@ function matchesAllTerms(text, terms) {
 export async function recallHistory({
   query,
   days = 14,
+  maxSessions = 60,
   includeSpills = true,
   maxResults = 10,
   maxChars = 8200,
@@ -99,16 +123,17 @@ export async function recallHistory({
     path.join(home, 'sessions'),
     cutoffMs,
     name => name.endsWith('.jsonl') || name.endsWith('.jsonl.zst'),
+    Math.min(60, Math.max(1, Math.trunc(Number(maxSessions) || 60))),
   );
 
   for (const file of sessionFiles) {
     if (hits.length >= safeMax) break;
-    let lines;
-    try { lines = await readTextLines(file.path); } catch { continue; }
     const dateTag = new Date(file.mtimeMs).toISOString().slice(0, 10);
-    const shortName = file.name.replace(/\.jsonl(\.zst)?$/, '').slice(0, 28);
+    const shortName = file.name;
 
-    for (const line of lines) {
+    let lineNumber = 0;
+    for await (const line of sessionLines(file.path)) {
+      lineNumber++;
       if (hits.length >= safeMax) break;
       if (!line || !matchesAllTerms(line, terms)) continue;
       let text = '';
@@ -117,7 +142,7 @@ export async function recallHistory({
       const snippet = makeSnippet(text, terms);
       if (!snippet || seen.has(snippet)) continue;
       seen.add(snippet);
-      hits.push(`[session ${dateTag} | ${shortName}] ${snippet}`);
+      hits.push(`[session ${dateTag} | ${shortName}:${lineNumber}] ${snippet}`);
     }
   }
 

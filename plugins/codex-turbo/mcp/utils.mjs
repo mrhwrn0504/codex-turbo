@@ -132,12 +132,27 @@ export function foldHeadTail(text, maxLines = 40, maxBytes = 2400) {
     ].join('\n');
   }
   if (Buffer.byteLength(body, 'utf8') <= maxBytes) return body;
-  const half = Math.floor(maxBytes * 0.42);
-  return `${body.slice(0, half)}\n... [output folded] ...\n${body.slice(-half)}`;
+  const marker = '\n... [output folded] ...\n';
+  if (maxBytes <= marker.length) return marker.slice(0, Math.max(0, maxBytes));
+  const half = Math.floor((maxBytes - marker.length) / 2);
+  const bytes = Buffer.from(body);
+  let left = half, right = bytes.length - half;
+  while ((bytes[left] & 192) === 128) left--;
+  while ((bytes[right] & 192) === 128) right++;
+  return bytes.toString('utf8', 0, left) + marker + bytes.toString('utf8', right);
+}
+
+function capture(current, chunk, limit, keepTail) {
+  if (!keepTail) return current.length < limit ? current + chunk : current;
+  const next = current + chunk;
+  if (next.length <= limit) return next;
+  const mark = '\n... [capture limit reached] ...\n';
+  const mid = Math.floor(limit / 2);
+  return next.slice(0, mid) + mark + next.slice(-(limit - mid - mark.length));
 }
 
 /** Run an external command asynchronously with timeout and captured output. */
-export function execAsync(command, args, { cwd, timeoutMs = 60000, shell = false } = {}) {
+export function execAsync(command, args, { cwd, timeoutMs = 60000, shell = false, keepTail = false } = {}) {
   return new Promise(resolve => {
     const started = Date.now();
     let stdout = '';
@@ -147,7 +162,6 @@ export function execAsync(command, args, { cwd, timeoutMs = 60000, shell = false
       cwd,
       shell,
       windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
     });
 
@@ -158,11 +172,13 @@ export function execAsync(command, args, { cwd, timeoutMs = 60000, shell = false
       resolve({ code: 124, stdout, stderr: `${stderr}\n[Timed out after ${timeoutMs}ms]`.trim(), durationMs: Date.now() - started, timedOut: true });
     }, timeoutMs);
 
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
     child.stdout?.on('data', chunk => {
-      if (stdout.length < 256 * 1024) stdout += chunk.toString('utf8');
+      stdout = capture(stdout, chunk, 256 * 1024, keepTail);
     });
     child.stderr?.on('data', chunk => {
-      if (stderr.length < 128 * 1024) stderr += chunk.toString('utf8');
+      stderr = capture(stderr, chunk, 128 * 1024, keepTail);
     });
     child.on('error', err => {
       if (settled) return;
@@ -180,11 +196,11 @@ export function execAsync(command, args, { cwd, timeoutMs = 60000, shell = false
 }
 
 /** Run a shell command string cross-platform (PowerShell on Windows, /bin/sh on POSIX). */
-export function runShellCommand(command, { cwd, timeoutMs = 60000 } = {}) {
+export function runShellCommand(command, { cwd, timeoutMs = 60000, keepTail = false } = {}) {
   const shellSpec = process.platform === 'win32'
     ? { cmd: 'powershell.exe', args: ['-NoProfile', '-Command', command] }
     : { cmd: '/bin/sh', args: ['-lc', command] };
-  return execAsync(shellSpec.cmd, shellSpec.args, { cwd, timeoutMs });
+  return execAsync(shellSpec.cmd, shellSpec.args, { cwd, timeoutMs, keepTail });
 }
 
 /** Walk workspace files while skipping ignored build/vendor directories. */
